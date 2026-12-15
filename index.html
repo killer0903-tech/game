@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Aarti & Alok's 3D Park Ride</title>
+    <title>Aarti & Alok's 3D Starry Night Park</title>
     <!-- Tailwind CSS for responsive HUD -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js r128 -->
@@ -24,7 +24,7 @@
             height: 100%;
             overflow: hidden;
             font-family: 'Poppins', sans-serif;
-            background: #0b1311;
+            background: #060919;
         }
         #game-canvas {
             display: block;
@@ -35,20 +35,20 @@
             font-family: 'Quicksand', sans-serif;
         }
         .glass-panel {
-            background: rgba(18, 35, 31, 0.78);
+            background: rgba(13, 21, 42, 0.78);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(225, 202, 151, 0.28);
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
-            color: #e6efe9;
+            border: 1px solid rgba(253, 230, 138, 0.28);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+            color: #f1f5f9;
         }
         .glass-dark {
-            background: rgba(11, 18, 16, 0.85);
+            background: rgba(8, 12, 26, 0.86);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(163, 198, 174, 0.18);
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
-            color: #e6efe9;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65);
+            color: #f1f5f9;
         }
         .game-btn {
             transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease, background-color 0.2s;
@@ -64,8 +64,8 @@
             animation: pulseGlow 2.2s infinite;
         }
         @keyframes pulseGlow {
-            0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.6); }
-            50% { box-shadow: 0 0 0 10px rgba(217, 119, 6, 0); }
+            0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.6); }
+            50% { box-shadow: 0 0 0 10px rgba(251, 191, 36, 0); }
         }
         /* Virtual Joystick */
         #joystick-zone {
@@ -73,19 +73,19 @@
             width: 116px;
             height: 116px;
             border-radius: 50%;
-            background: rgba(18, 28, 25, 0.58);
-            border: 2px solid rgba(163, 198, 174, 0.35);
+            background: rgba(13, 21, 42, 0.6);
+            border: 2px solid rgba(253, 230, 138, 0.35);
             backdrop-filter: blur(8px);
-            box-shadow: inset 0 2px 12px rgba(0,0,0,0.45);
+            box-shadow: inset 0 2px 12px rgba(0,0,0,0.55);
         }
         #joystick-knob {
             position: absolute;
             width: 46px;
             height: 46px;
             border-radius: 50%;
-            background: linear-gradient(135deg, #6b8e78, #3d5a49);
-            border: 2px solid #d1e3d7;
-            box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+            background: linear-gradient(135deg, #6366f1, #312e81);
+            border: 2px solid #fef3c7;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.6);
             top: 33px;
             left: 33px;
             pointer-events: none;
@@ -113,24 +113,24 @@
     <div id="top-hud" class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
         <!-- Title & Love/Fun Meter -->
         <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
-            <div id="mode-icon-badge" class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-800 to-teal-950 border border-emerald-500/30 flex items-center justify-center text-amber-300 font-bold text-lg shadow">
+            <div id="mode-icon-badge" class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-900 to-slate-950 border border-amber-300/30 flex items-center justify-center text-amber-300 font-bold text-lg shadow">
                 🚶‍♀️
             </div>
             <div>
                 <h1 class="title-font font-bold text-stone-100 text-sm sm:text-base leading-tight">Aarti & Alok</h1>
                 <div class="flex items-center gap-2 text-xs text-stone-300">
-                    <span id="status-badge" class="font-semibold text-emerald-300">Walking in Park</span>
+                    <span id="status-badge" class="font-semibold text-amber-200">Starry Night Walk</span>
                     <span>•</span>
                     <span id="bond-score" class="font-semibold text-amber-300">✨ Vibes: 100%</span>
                 </div>
             </div>
         </div>
 
-        <!-- Top Right Controls: Walk/Scooty/Cycle Switcher, Outfit, Camera, Atmosphere, Sound -->
+        <!-- Top Right Controls: Walk/Scooty/Cycle Switcher, Outfit, Camera, Night Sky Theme, Sound -->
         <div class="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 pointer-events-auto">
             <!-- Mode Switcher: Walk / Scooty / Cycle -->
             <div class="glass-panel rounded-2xl p-1 flex items-center gap-1">
-                <button id="btn-walk" onclick="setTravelMode('walk')" class="game-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-700 text-white shadow">
+                <button id="btn-walk" onclick="setTravelMode('walk')" class="game-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white shadow">
                     🚶‍♀️ Walk
                 </button>
                 <button id="btn-scooty" onclick="setTravelMode('scooty')" class="game-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-stone-300 hover:bg-white/10">
@@ -142,7 +142,7 @@
             </div>
 
             <!-- Outfit Skin Toggle (Anime Scout vs Tactical Armor) -->
-            <button id="btn-outfit" onclick="toggleOutfit()" class="glass-panel game-btn rounded-2xl px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-semibold text-emerald-200 flex items-center gap-1" title="Switch Character Outfits">
+            <button id="btn-outfit" onclick="toggleOutfit()" class="glass-panel game-btn rounded-2xl px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-semibold text-amber-200 flex items-center gap-1" title="Switch Character Outfits">
                 🧥 <span id="outfit-label">Anime Scout</span>
             </button>
 
@@ -151,9 +151,9 @@
                 🎥 <span class="hidden md:inline" id="cam-label">Follow</span>
             </button>
 
-            <!-- Atmosphere Toggle (Twilight Dusk vs Deep Moonlight) -->
-            <button id="btn-time" onclick="toggleLighting()" class="glass-panel game-btn rounded-2xl px-2.5 py-2 text-xs sm:text-sm font-semibold text-amber-300" title="Toggle Twilight / Moonlight">
-                🌙
+            <!-- Starry Night Sky Mood Toggle (Full Moon Night vs Aurora Starlight Night) -->
+            <button id="btn-time" onclick="toggleLighting()" class="glass-panel game-btn rounded-2xl px-2.5 py-2 text-xs sm:text-sm font-semibold text-amber-300" title="Switch Night Sky Mood">
+                ✨
             </button>
 
             <!-- Sound Toggle -->
@@ -165,19 +165,19 @@
 
     <!-- Contextual Bench Prompt (Appears near Park Bench) -->
     <div id="bench-prompt" class="fixed top-20 left-1/2 -translate-x-1/2 z-20 hidden">
-        <button onclick="toggleBenchSit()" id="btn-bench-action" class="game-btn pulse-glow bg-gradient-to-r from-amber-700 to-stone-800 text-amber-100 font-bold px-5 py-2.5 rounded-full shadow-2xl border border-amber-400/50 text-xs sm:text-sm flex items-center gap-2">
-            🪑 Sit Together on Lakeside Bench ✨
+        <button onclick="toggleBenchSit()" id="btn-bench-action" class="game-btn pulse-glow bg-gradient-to-r from-indigo-800 to-slate-900 text-amber-100 font-bold px-5 py-2.5 rounded-full shadow-2xl border border-amber-300/50 text-xs sm:text-sm flex items-center gap-2">
+            🪑 Sit Together Under the Moon ✨
         </button>
     </div>
 
-    <!-- Contextual Activity Prompt (Picnic, Boating, Photo Arch, Lantern Grove, Gift Cart, TV Room) -->
+    <!-- Contextual Activity Prompt -->
     <div id="activity-prompt" class="fixed top-20 left-1/2 -translate-x-1/2 z-20 hidden">
-        <button onclick="triggerNearbyActivity()" id="btn-activity-action" class="game-btn pulse-glow bg-gradient-to-r from-emerald-800 to-teal-900 text-amber-100 font-bold px-5 py-2.5 rounded-full shadow-2xl border border-amber-300/50 text-xs sm:text-sm flex items-center gap-2">
+        <button onclick="triggerNearbyActivity()" id="btn-activity-action" class="game-btn pulse-glow bg-gradient-to-r from-indigo-800 to-purple-900 text-amber-100 font-bold px-5 py-2.5 rounded-full shadow-2xl border border-amber-300/50 text-xs sm:text-sm flex items-center gap-2">
             ✨ Start Activity
         </button>
     </div>
 
-    <!-- Photo Mode Overlay Frame (Hidden unless Photo Mode is active) -->
+    <!-- Photo Mode Overlay Frame -->
     <div id="photo-overlay" class="fixed inset-0 z-40 pointer-events-none hidden flex flex-col justify-between p-4 sm:p-6">
         <div class="flex items-center justify-between pointer-events-auto">
             <div class="glass-panel rounded-2xl px-4 py-2 text-xs sm:text-sm font-bold text-amber-200 flex items-center gap-2">
@@ -197,8 +197,8 @@
         </div>
     </div>
 
-    <!-- Gift Selection Modal (Opens at Gift Cart) -->
-    <div id="gift-modal" class="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <!-- Gift Selection Modal -->
+    <div id="gift-modal" class="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm hidden flex items-center justify-center p-4">
         <div class="glass-panel rounded-3xl max-w-sm w-full p-5 text-center border border-amber-400/40 shadow-2xl">
             <div class="text-3xl mb-1">🎁💕</div>
             <h3 class="title-font text-lg font-bold text-amber-200 mb-1">Gift Kiosk for Alok</h3>
@@ -224,7 +224,7 @@
     <!-- Hidden File Input for TV Video / Photo Upload -->
     <input type="file" id="tv-media-input" accept="video/*,image/*" multiple class="hidden" onchange="handleTvMediaUpload(event)">
 
-    <!-- Cozy TV Lounge Control Bar (Shown when sitting on the Sofa in the TV Room) -->
+    <!-- Cozy TV Lounge Control Bar -->
     <div id="tv-controls" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 hidden">
         <div class="glass-panel rounded-2xl px-3 py-2 flex flex-wrap items-center justify-center gap-2 shadow-2xl border border-amber-400/40">
             <button onclick="document.getElementById('tv-media-input').click()" class="game-btn bg-gradient-to-r from-amber-600 to-rose-600 text-white rounded-xl px-3 py-1.5 text-xs font-bold shadow">
@@ -247,7 +247,6 @@
 
     <!-- Bottom Controls Container -->
     <div id="bottom-hud" class="fixed bottom-0 left-0 right-0 z-20 p-3 sm:p-5 flex items-end justify-between pointer-events-none">
-        
         <!-- Left: Touch Joystick + Keyboard Hint -->
         <div class="flex flex-col items-start gap-2 pointer-events-auto">
             <div id="joystick-zone" title="Drag to Walk or Drive">
@@ -260,16 +259,11 @@
 
         <!-- Center/Right: Action Bar & Pillion/Companion Toggle -->
         <div class="flex flex-col items-end gap-2 pointer-events-auto max-w-[70%] sm:max-w-none">
-            
-            <!-- Ride & Companion Quick Actions -->
             <div class="flex flex-wrap justify-end gap-1.5 sm:gap-2">
-                <!-- Call / Horn / Bell -->
                 <button onclick="honkHorn()" class="glass-panel game-btn rounded-2xl px-3 py-2 text-xs sm:text-sm font-bold text-amber-300 flex items-center gap-1 shadow">
                     <span id="horn-icon">🗣️</span> <span id="horn-label">Call Alok</span>
                 </button>
-
-                <!-- Hand-Holding Walk / Seat Alok Toggle -->
-                <button id="btn-pillion" onclick="togglePillion()" class="game-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-bold bg-gradient-to-r from-emerald-800 to-teal-900 border border-emerald-400/40 text-emerald-100 shadow-lg flex items-center gap-1.5">
+                <button id="btn-pillion" onclick="togglePillion()" class="game-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-bold bg-gradient-to-r from-indigo-800 to-slate-900 border border-amber-300/40 text-amber-100 shadow-lg flex items-center gap-1.5">
                     🤝 <span id="pillion-label">Hand-Holding Walk</span>
                 </button>
                 <button id="btn-solo" onclick="toggleSoloAarti()" class="game-btn rounded-2xl px-3 py-2 text-xs sm:text-sm font-bold bg-gradient-to-r from-violet-800 to-fuchsia-900 border border-violet-300/40 text-violet-100 shadow-lg">
@@ -302,7 +296,7 @@
                 </button>
             </div>
 
-            <!-- Playful & Romantic Interactions Bar (Aarti -> Alok) -->
+            <!-- Playful & Romantic Interactions Bar -->
             <div class="glass-dark rounded-2xl p-1.5 sm:p-2 flex flex-wrap justify-end gap-1.5 sm:gap-2">
                 <button onclick="triggerInteraction('slap')" class="game-btn bg-rose-900/85 hover:bg-rose-800 border border-rose-500/30 text-rose-100 rounded-xl px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-bold flex items-center gap-1 shadow">
                     👋 Slap
@@ -328,20 +322,20 @@
 
     <!-- Welcome Overlay Modal -->
     <div id="welcome-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
-        <div class="glass-panel rounded-3xl max-w-md w-full p-6 text-center shadow-2xl border border-emerald-500/30">
-            <div class="text-4xl mb-2">🌲🛵🏮</div>
-            <h2 class="title-font text-2xl font-bold text-stone-100 mb-1">Aarti & Alok's 3D Park Ride</h2>
+        <div class="glass-panel rounded-3xl max-w-md w-full p-6 text-center shadow-2xl border border-amber-400/30">
+            <div class="text-4xl mb-2">🌕✨🛵</div>
+            <h2 class="title-font text-2xl font-bold text-stone-100 mb-1">Aarti & Alok's Starry Night Park</h2>
             <p class="text-xs sm:text-sm text-stone-300 mb-4">
-                Explore a lush anime-inspired park with Aarti & Alok! Hold hands on a meadow stroll, ride a scooty or cycle, enjoy a picnic date, row a boat on the lake, release sky lanterns, take photos, or watch videos together on the TV sofa.
+                Stroll beneath a glowing full moon and twinkling stars with Aarti & Alok! Ride a scooty or cycle, enjoy a moonlit picnic, row a boat on the shimmering lake, release sky lanterns, or watch videos & photos together on the TV sofa.
             </p>
-            <div class="grid grid-cols-2 gap-2 text-left text-xs bg-black/40 border border-emerald-500/20 p-3 rounded-2xl mb-5 text-emerald-200">
+            <div class="grid grid-cols-2 gap-2 text-left text-xs bg-black/40 border border-amber-400/20 p-3 rounded-2xl mb-5 text-amber-100">
                 <div>🚶‍♀️ <b>Modes:</b> Walk / Scooty / Cycle</div>
-                <div>🧺 <b>Dates:</b> Picnic, Boat & Bench</div>
-                <div>📺 <b>TV Room:</b> Watch Videos on Sofa</div>
+                <div>🌕 <b>Sky:</b> Full Moon & Twinkling Stars</div>
+                <div>📺 <b>TV Room:</b> Watch Videos & Photos</div>
                 <div>🏮 <b>Night:</b> Sky Lantern Terrace</div>
             </div>
-            <button onclick="startGame()" class="game-btn w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-700 to-teal-800 border border-emerald-400/40 text-white font-bold text-base shadow-lg">
-                Enter Park ✨
+            <button onclick="startGame()" class="game-btn w-full py-3 rounded-2xl bg-gradient-to-r from-indigo-700 to-purple-800 border border-amber-300/40 text-white font-bold text-base shadow-lg">
+                Enter Starry Park ✨
             </button>
         </div>
     </div>
@@ -351,9 +345,6 @@
          * ============================================================================
          * 🎁 SURPRISE TV MEDIA CONFIG (PRE-LOAD YOUR VIDEOS OR PHOTOS HERE!)
          * ============================================================================
-         * Upload your video files (e.g., our_video.mp4, our_video2.mp4) into the same
-         * GitHub folder as index.html and list them below. They will play automatically
-         * in sequence when Aarti & Alok sit on the TV Room sofa!
          */
         const SURPRISE_TV_MEDIA = {
             videoUrls: [
@@ -364,30 +355,24 @@
             ],
             loveNotes: [
                 { title: '💖 Happy Surprise, BBU! 💖', subtitle: 'Every moment with you is my favorite adventure ✨' },
-                { title: '🛵 Our Twilight Rides & Walks', subtitle: 'From park benches to sky lanterns — forever with you 💕' },
-                { title: '🌟 Aarti & Alok Forever 🌟', subtitle: 'You make every single day brighter, my love ❤️' }
+                { title: '🌕 Our Starry Night Rides & Walks', subtitle: 'Under the moon & stars — forever with you 💕' },
+                { title: '🌟 Aarti & Alok Forever 🌟', subtitle: 'You make every single night brighter, my love ❤️' }
             ]
         };
 
-        /**
-         * ============================================================================
-         * AARTI (BBU) & ALOK 3D PARK ADVENTURE - COMPLETE SINGLE-FILE THREE.JS GAME
-         * ============================================================================
-         */
         const state = {
             started: false,
             soundEnabled: true,
-            travelMode: 'walk', // 'walk' | 'scooty' | 'cycle'
-            outfitMode: 'casual', // 'casual' | 'tactical'
+            travelMode: 'walk',
+            outfitMode: 'casual',
             alokSeated: false,
-            alokHoldHands: true, // Hand-holding walk when side-by-side
+            alokHoldHands: true,
             soloAarti: false,
             sittingOnBench: false,
-            cameraMode: 'follow', // 'follow' | 'orbit' | 'cinematic'
-            isDeepNight: false,
+            cameraMode: 'follow',
+            nightMood: 'moonlight', // 'moonlight' | 'aurora'
             bondVibes: 100,
 
-            // Aarti / Vehicle Position & Physics
             pos: new THREE.Vector3(0, 0, 15),
             heading: Math.PI,
             speed: 0,
@@ -395,11 +380,9 @@
             wheelSpin: 0,
             walkCycle: 0,
 
-            // Parked Vehicle Location
             parkedVehiclePos: new THREE.Vector3(3.2, 0, 16.5),
             parkedVehicleHeading: Math.PI * 0.85,
 
-            // Alok's Independent State & Knockback Physics
             alokPos: new THREE.Vector3(0.85, 0, 15.1),
             alokHeading: Math.PI,
             alokWalkCycle: 0,
@@ -408,30 +391,23 @@
             alokKnockVel: new THREE.Vector3(0, 0, 0),
             alokKnockHeight: 0,
 
-            // Aarti's Action Animation State
             aartiAction: 'idle',
             aartiActionTimer: 0,
-
-            // Screen Shake
             shakeIntensity: 0,
 
-            // Input State
             keys: { w: false, a: false, s: false, d: false },
             joy: { active: false, x: 0, y: 0 },
 
-            // Camera Orbit Offset
             camYawOffset: 0,
             camPitchOffset: 0.32,
             isDraggingCam: false,
             lastPointer: { x: 0, y: 0 },
 
-            // World Landmarks
             benchPos: new THREE.Vector3(-18, 0, -14),
             benchHeading: Math.PI * 0.25,
             pondCenter: new THREE.Vector3(-28, 0, -24),
             stallPos: new THREE.Vector3(18, 0, -12),
 
-            // Distinct Activity Locations
             picnicPos: new THREE.Vector3(14, 0, 12),
             dockPos: new THREE.Vector3(-14.5, 0, -24),
             photoArchPos: new THREE.Vector3(0, 0, -21),
@@ -439,8 +415,7 @@
             giftCartPos: new THREE.Vector3(-14, 0, 14),
             tvRoomPos: new THREE.Vector3(16, 0, -24),
 
-            // Active Activity States
-            activeActivity: null, // null | 'picnic' | 'boating' | 'photo' | 'lantern' | 'gift' | 'tvroom'
+            activeActivity: null,
             nearbySpot: null,
             photoPoseIndex: 0,
             boatPos: new THREE.Vector3(-18.5, 0.08, -24),
@@ -448,8 +423,7 @@
             heldGiftType: null,
             heldGiftTimer: 0,
 
-            // TV Media Playback State
-            tvMediaMode: 'idle', // 'idle' | 'video' | 'photos'
+            tvMediaMode: 'idle',
             tvVideos: [],
             tvVideoIndex: 0,
             tvPhotos: [],
@@ -551,13 +525,13 @@
             }
         }
 
-        // --- THREE.JS SCENE & LIGHTING SETUP ---
+        // --- THREE.JS SCENE & STARRY MOONLIT NIGHT LIGHTING SETUP ---
         const canvas = document.getElementById('game-canvas');
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x91b8a0);
-        scene.fog = new THREE.FogExp2(0x9abca4, 0.0048);
+        scene.background = new THREE.Color(0x070c22);
+        scene.fog = new THREE.FogExp2(0x091029, 0.0042);
 
-        const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 280);
+        const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 320);
         camera.position.set(0, 4.5, 21);
 
         const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
@@ -567,19 +541,19 @@
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         renderer.outputEncoding = THREE.sRGBEncoding;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.18;
+        renderer.toneMappingExposure = 1.15;
 
-        const hemiLight = new THREE.HemisphereLight(0xc9f0dc, 0x526b3d, 1.35);
+        const hemiLight = new THREE.HemisphereLight(0x818cf8, 0x1e293b, 0.85);
         hemiLight.position.set(0, 50, 0);
         scene.add(hemiLight);
 
-        const dirLight = new THREE.DirectionalLight(0xfff1d2, 1.65);
-        dirLight.position.set(32, 48, 22);
+        const dirLight = new THREE.DirectionalLight(0xc7d2fe, 1.15);
+        dirLight.position.set(-42, 54, -36);
         dirLight.castShadow = true;
         dirLight.shadow.mapSize.width = 2048;
         dirLight.shadow.mapSize.height = 2048;
         dirLight.shadow.camera.near = 5;
-        dirLight.shadow.camera.far = 150;
+        dirLight.shadow.camera.far = 160;
         const d = 55;
         dirLight.shadow.camera.left = -d;
         dirLight.shadow.camera.right = d;
@@ -587,6 +561,83 @@
         dirLight.shadow.camera.bottom = -d;
         dirLight.shadow.bias = -0.0005;
         scene.add(dirLight);
+
+        // --- STARRY SKY, FULL MOON & GLOWING HALO ---
+        let starField = null;
+        let moonMesh = null;
+        let moonHaloMesh = null;
+
+        function buildStarryNightSky() {
+            const moonGroup = new THREE.Group();
+            moonGroup.position.set(-68, 62, -78);
+            scene.add(moonGroup);
+
+            moonMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(7.2, 32, 32),
+                new THREE.MeshBasicMaterial({ color: 0xfef9c3 })
+            );
+            moonGroup.add(moonMesh);
+
+            const haloCanvas = document.createElement('canvas');
+            haloCanvas.width = 256;
+            haloCanvas.height = 256;
+            const hCtx = haloCanvas.getContext('2d');
+            const hGrad = hCtx.createRadialGradient(128, 128, 22, 128, 128, 128);
+            hGrad.addColorStop(0, 'rgba(254, 249, 195, 0.78)');
+            hGrad.addColorStop(0.38, 'rgba(199, 210, 254, 0.28)');
+            hGrad.addColorStop(1, 'rgba(199, 210, 254, 0)');
+            hCtx.fillStyle = hGrad;
+            hCtx.fillRect(0, 0, 256, 256);
+
+            moonHaloMesh = new THREE.Sprite(
+                new THREE.SpriteMaterial({
+                    map: new THREE.CanvasTexture(haloCanvas),
+                    transparent: true,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                })
+            );
+            moonHaloMesh.scale.set(44, 44, 1);
+            moonGroup.add(moonHaloMesh);
+
+            // 1,200 Twinkling Stars across the night sky dome
+            const starCount = 1200;
+            const starGeo = new THREE.BufferGeometry();
+            const positions = new Float32Array(starCount * 3);
+            const colors = new Float32Array(starCount * 3);
+            const palette = [
+                new THREE.Color(0xffffff),
+                new THREE.Color(0xfef08a),
+                new THREE.Color(0xbae6fd),
+                new THREE.Color(0xfbcfe8)
+            ];
+
+            for (let i = 0; i < starCount; i++) {
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos(Math.random() * 0.88 + 0.08);
+                const r = 165 + Math.random() * 45;
+                positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+                positions[i * 3 + 1] = r * Math.cos(phi) + 8;
+                positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+                const col = palette[i % palette.length];
+                colors[i * 3] = col.r;
+                colors[i * 3 + 1] = col.g;
+                colors[i * 3 + 2] = col.b;
+            }
+            starGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            starGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            const starMat = new THREE.PointsMaterial({
+                size: 1.45,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.92
+            });
+            starField = new THREE.Points(starGeo, starMat);
+            scene.add(starField);
+        }
+        buildStarryNightSky();
 
         // --- FLOATING 3D HEARTS SYSTEM ---
         const floatingHearts = [];
@@ -676,7 +727,6 @@
             [-1, 1].forEach(side => {
                 const ex = 512 + side * 108;
                 const ey = 486;
-
                 ctx.fillStyle = '#191210';
                 ctx.beginPath();
                 ctx.moveTo(ex - side * 56, ey - 36);
@@ -960,7 +1010,6 @@
                 headGroup.add(sideStrand);
             });
 
-            // Twin Pigtails
             const tieMat = new THREE.MeshStandardMaterial({ color: 0x7c967a, roughness: 0.5 });
             const pigtailPivots = [];
             [-1, 1].forEach(side => {
@@ -988,7 +1037,6 @@
                 pigtailPivots.push(ptPivot);
             });
 
-            // Arms
             function buildArm(side) {
                 const pivot = new THREE.Group();
                 pivot.position.set(side * 0.222, 1.24, 0);
@@ -1022,7 +1070,6 @@
             root.add(leftArmPivot);
             root.add(rightArmPivot);
 
-            // Legs
             const creamSneakerMat = new THREE.MeshStandardMaterial({ color: 0xf0ece3, roughness: 0.55 });
             const sneakerSoleMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.75 });
 
@@ -1314,7 +1361,6 @@
             root.add(leftLegPivot);
             root.add(rightLegPivot);
 
-            // Held Gift Mesh (Rose / Teddy / Chocolates)
             const giftGroup = new THREE.Group();
             giftGroup.position.set(0, -0.52, 0.14);
             giftGroup.visible = false;
@@ -1502,7 +1548,7 @@
             return { root, handleGroup, frontWheel, rearWheel, pedalGroup };
         }
 
-        // --- BUILD NATURAL PARK ENVIRONMENT & ALL 7 ACTIVITY LANDMARKS ---
+        // --- BUILD NATURAL NIGHT PARK ENVIRONMENT & ALL 7 ACTIVITY LANDMARKS ---
         const lamps = [];
         const fireflies = [];
         const skyLanterns = [];
@@ -1512,27 +1558,25 @@
         let rightOar = null;
 
         function buildParkEnvironment() {
-            // Lush Green Grass Ground
             const ground = new THREE.Mesh(
                 new THREE.CircleGeometry(135, 64),
-                new THREE.MeshStandardMaterial({ map: createFabricTexture('#477b3b', '#294f2b'), roughness: 0.98 })
+                new THREE.MeshStandardMaterial({ map: createFabricTexture('#234525', '#152b19'), roughness: 0.98 })
             );
             ground.rotation.x = -Math.PI / 2;
             ground.receiveShadow = true;
             scene.add(ground);
 
-            // Winding Asphalt Park Loop
-            const roadMat = new THREE.MeshStandardMaterial({ color: 0x262b2c, roughness: 0.82 });
+            const roadMat = new THREE.MeshStandardMaterial({ color: 0x1c2226, roughness: 0.82 });
             const mainLoop = new THREE.Mesh(new THREE.RingGeometry(19, 24.5, 64), roadMat);
             mainLoop.rotation.x = -Math.PI / 2;
             mainLoop.position.y = 0.015;
             mainLoop.receiveShadow = true;
             scene.add(mainLoop);
 
-            // Emerald Reflective Lake
+            // Moonlit Reflective Lake
             waterMesh = new THREE.Mesh(
                 new THREE.CircleGeometry(14, 48),
-                new THREE.MeshStandardMaterial({ color: 0x3c8b83, roughness: 0.22, metalness: 0.18 })
+                new THREE.MeshStandardMaterial({ color: 0x16384a, roughness: 0.15, metalness: 0.55 })
             );
             waterMesh.rotation.x = -Math.PI / 2;
             waterMesh.position.set(state.pondCenter.x, 0.03, state.pondCenter.z);
@@ -1540,7 +1584,7 @@
 
             const pondRim = new THREE.Mesh(
                 new THREE.RingGeometry(13.8, 14.7, 48),
-                new THREE.MeshStandardMaterial({ color: 0x3b423f, roughness: 0.9 })
+                new THREE.MeshStandardMaterial({ color: 0x2b3336, roughness: 0.9 })
             );
             pondRim.rotation.x = -Math.PI / 2;
             pondRim.position.set(state.pondCenter.x, 0.04, state.pondCenter.z);
@@ -1548,6 +1592,32 @@
 
             const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.72 });
             const ironMat = new THREE.MeshStandardMaterial({ color: 0x1c1f21, metalness: 0.6, roughness: 0.4 });
+
+            // Warm Park Lantern Posts
+            const lampSpots = [
+                [-16, -12], [-22, -17], [15, 14], [-14, 18], [21, -8], [0, -18], [18, 8], [-8, 6], [8, 6]
+            ];
+            lampSpots.forEach(([lx, lz], idx) => {
+                const lg = new THREE.Group();
+                lg.position.set(lx, 0, lz);
+                scene.add(lg);
+
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.09, 3.6, 10), ironMat);
+                pole.position.y = 1.8;
+                pole.castShadow = true;
+                lg.add(pole);
+
+                const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), new THREE.MeshBasicMaterial({ color: 0xfde68a }));
+                bulb.position.y = 3.72;
+                lg.add(bulb);
+
+                if (idx < 6) {
+                    const pt = new THREE.PointLight(0xfbbf24, 1.45, 16);
+                    pt.position.y = 3.6;
+                    lg.add(pt);
+                    lamps.push(pt);
+                }
+            });
 
             // 1. LAKESIDE BENCH
             const benchGroup = new THREE.Group();
@@ -1666,7 +1736,7 @@
                 const ang = (b / 18) * Math.PI;
                 const fl = new THREE.Mesh(
                     new THREE.SphereGeometry(0.16, 8, 8),
-                    new THREE.MeshStandardMaterial({ color: blossomColors[b % blossomColors.length] })
+                    new THREE.MeshStandardMaterial({ color: blossomColors[b % blossomColors.length], emissive: blossomColors[b % blossomColors.length], emissiveIntensity: 0.2 })
                 );
                 fl.position.set(Math.cos(ang) * 1.75, 1.6 + Math.sin(ang) * 1.75, 0.08);
                 archGroup.add(fl);
@@ -1679,14 +1749,14 @@
 
             const stonePad = new THREE.Mesh(
                 new THREE.CylinderGeometry(3.2, 3.4, 0.14, 24),
-                new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 })
+                new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 })
             );
             stonePad.position.y = 0.07;
             stonePad.receiveShadow = true;
             lanternTerrace.add(stonePad);
 
             [[-2.2, -1.8], [2.2, -1.8], [-2.2, 1.8], [2.2, 1.8]].forEach(([px, pz]) => {
-                const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.5, 8), new THREE.MeshStandardMaterial({ color: 0x64748b }));
+                const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.5, 8), new THREE.MeshStandardMaterial({ color: 0x475569 }));
                 pillar.position.set(px, 0.75, pz);
                 lanternTerrace.add(pillar);
 
@@ -1756,7 +1826,6 @@
                 tvRoomGroup.add(col);
             });
 
-            // Plush Sofa facing the TV
             const sofaMat = new THREE.MeshStandardMaterial({ color: 0xbe123c, roughness: 0.72 });
             const sofaSeat = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.36, 0.86), sofaMat);
             sofaSeat.position.set(0, 0.36, 1.15);
@@ -1775,7 +1844,6 @@
                 tvRoomGroup.add(arm);
             });
 
-            // TV Console & Smart TV Frame
             const tvStand = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.52, 0.55), woodMat);
             tvStand.position.set(0, 0.42, -2.25);
             tvStand.castShadow = true;
@@ -1788,15 +1856,15 @@
             tvBezel.position.set(0, 1.72, -2.55);
             tvRoomGroup.add(tvBezel);
 
-            const roomLight = new THREE.PointLight(0xfde68a, 1.2, 11);
+            const roomLight = new THREE.PointLight(0xfde68a, 1.35, 12);
             roomLight.position.set(0, 2.8, 0);
             tvRoomGroup.add(roomLight);
 
-            // Instanced Grass Blades & Broadleaf Trees for Lush Natural Park
+            // Instanced Grass Blades & Broadleaf Trees
             const bladeGeo = new THREE.ConeGeometry(0.045, 0.42, 3);
             bladeGeo.translate(0, 0.21, 0);
             const dummy = new THREE.Object3D();
-            [0x3f7839, 0x548b43, 0x6a9849].forEach(col => {
+            [0x1e4626, 0x295931, 0x356b3a].forEach(col => {
                 const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 1, side: THREE.DoubleSide });
                 const blades = new THREE.InstancedMesh(bladeGeo, mat, 700);
                 let placed = 0;
@@ -1819,8 +1887,8 @@
                 scene.add(blades);
             });
 
-            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4b3621, roughness: 0.9 });
-            const leafMats = [0x214f32, 0x2f693b, 0x3d7c45, 0x568c4b].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.92 }));
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x362617, roughness: 0.9 });
+            const leafMats = [0x153624, 0x1e4a2d, 0x265934, 0x32693b].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.92 }));
 
             for (let i = 0; i < 55; i++) {
                 const angle = (i / 55) * Math.PI * 2 + (i % 3) * 0.1;
@@ -1847,9 +1915,9 @@
             }
 
             // Fireflies
-            const ffGeo = new THREE.SphereGeometry(0.045, 6, 6);
+            const ffGeo = new THREE.SphereGeometry(0.05, 6, 6);
             const ffMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-            for (let f = 0; f < 45; f++) {
+            for (let f = 0; f < 55; f++) {
                 const ff = new THREE.Mesh(ffGeo, ffMat);
                 ff.position.set((Math.random() - 0.5) * 75, 0.8 + Math.random() * 2.8, (Math.random() - 0.5) * 75);
                 ff.userData = { baseX: ff.position.x, baseY: ff.position.y, baseZ: ff.position.z, phase: Math.random() * Math.PI * 2 };
@@ -1858,10 +1926,9 @@
             }
         }
 
-        // Build Park First so TV Screen & Characters Place Cleanly
         buildParkEnvironment();
 
-        // --- SMART TV DYNAMIC SCREEN TEXTURE & HTML5 VIDEO PLAYLIST ---
+        // --- SMART TV DYNAMIC SCREEN TEXTURE & HTML5 VIDEO/PHOTO PLAYLIST ---
         const tvVideoEl = document.createElement('video');
         tvVideoEl.crossOrigin = 'anonymous';
         tvVideoEl.loop = false;
@@ -2011,7 +2078,7 @@
                         }
                     },
                     undefined,
-                    () => { /* Skip missing photo file gracefully */ }
+                    () => {}
                 );
             });
 
@@ -2046,7 +2113,7 @@
         scene.add(cycle.root);
 
         // --- TOAST & VIBES HELPERS ---
-        function showToast(text, bgClass = 'bg-emerald-950/90 border-emerald-400/40 text-emerald-100') {
+        function showToast(text, bgClass = 'bg-indigo-950/90 border-amber-300/40 text-amber-100') {
             const container = document.getElementById('toast-container');
             const el = document.createElement('div');
             el.className = `speech-bubble fixed left-1/2 top-28 px-4 py-2 rounded-full border shadow-xl text-xs sm:text-sm font-semibold backdrop-blur-md ${bgClass}`;
@@ -2065,7 +2132,7 @@
             state.started = true;
             document.getElementById('welcome-modal').classList.add('hidden');
             initAudio();
-            showToast("Aarti: Let's explore the park together, Alok! 🌲✨");
+            showToast("Aarti: Look at the full moon & stars, Alok! 🌕✨");
         }
 
         function setTravelMode(mode) {
@@ -2087,9 +2154,9 @@
             });
 
             if (mode === 'walk') {
-                btnWalk.className = 'game-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-700 text-white shadow';
+                btnWalk.className = 'game-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white shadow';
                 document.getElementById('mode-icon-badge').textContent = '🚶‍♀️';
-                document.getElementById('status-badge').textContent = 'Walking in Park';
+                document.getElementById('status-badge').textContent = 'Starry Night Walk';
                 document.getElementById('horn-icon').textContent = '🗣️';
                 document.getElementById('horn-label').textContent = 'Call Alok';
                 document.getElementById('pillion-label').textContent = state.alokHoldHands ? 'Hand-Holding Walk' : 'Follow Behind';
@@ -2102,11 +2169,11 @@
                 }
                 scooty.root.visible = true;
                 cycle.root.visible = false;
-                showToast("Aarti: Let's take a peaceful walk! 🚶‍♀️");
+                showToast("Aarti: Let's stroll under the stars! 🚶‍♀️✨");
             } else if (mode === 'scooty') {
-                btnScooty.className = 'game-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-700 text-white shadow';
+                btnScooty.className = 'game-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white shadow';
                 document.getElementById('mode-icon-badge').textContent = '🛵';
-                document.getElementById('status-badge').textContent = 'Riding Scooty';
+                document.getElementById('status-badge').textContent = 'Moonlit Scooty Ride';
                 document.getElementById('horn-icon').textContent = '📯';
                 document.getElementById('horn-label').textContent = 'Horn';
                 document.getElementById('pillion-label').textContent = state.alokSeated ? 'Drop Off Alok' : 'Seat Alok on Back';
@@ -2114,11 +2181,11 @@
                 scooty.root.visible = true;
                 cycle.root.visible = false;
                 playSound('seat');
-                showToast("Aarti: Hop on the scooty! 🛵💨");
+                showToast("Aarti: Hop on the scooty! 🛵🌕");
             } else if (mode === 'cycle') {
-                btnCycle.className = 'game-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-700 text-white shadow';
+                btnCycle.className = 'game-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white shadow';
                 document.getElementById('mode-icon-badge').textContent = '🚲';
-                document.getElementById('status-badge').textContent = 'Cycling in Park';
+                document.getElementById('status-badge').textContent = 'Starlight Cycling';
                 document.getElementById('horn-icon').textContent = '🔔';
                 document.getElementById('horn-label').textContent = 'Bell';
                 document.getElementById('pillion-label').textContent = state.alokSeated ? 'Drop Off Alok' : 'Seat Alok on Carrier';
@@ -2126,7 +2193,7 @@
                 scooty.root.visible = false;
                 cycle.root.visible = true;
                 playSound('bell');
-                showToast("Aarti: Time for a bicycle ride! 🚲🌿");
+                showToast("Aarti: Time for a moonlit bicycle ride! 🚲✨");
             }
         }
 
@@ -2142,6 +2209,46 @@
 
             playSound('seat');
             showToast(isTac ? "Switched to Tactical Adventure Armor! 🛡️" : "Switched to Anime Scout & Trench Outfits! 🧥");
+        }
+
+        function cycleCamera() {
+            const modes = ['follow', 'orbit', 'cinematic'];
+            const next = modes[(modes.indexOf(state.cameraMode) + 1) % modes.length];
+            state.cameraMode = next;
+            const labels = { follow: 'Follow', orbit: 'Side Orbit', cinematic: 'Front View' };
+            document.getElementById('cam-label').textContent = labels[next];
+            playSound('call');
+            showToast(`🎥 Camera: ${labels[next]}`);
+        }
+
+        function toggleLighting() {
+            state.nightMood = state.nightMood === 'moonlight' ? 'aurora' : 'moonlight';
+            const btn = document.getElementById('btn-time');
+            if (state.nightMood === 'aurora') {
+                btn.textContent = '🌕';
+                scene.background.setHex(0x110a29);
+                scene.fog.color.setHex(0x140d33);
+                hemiLight.color.setHex(0xc084fc);
+                hemiLight.intensity = 0.95;
+                dirLight.color.setHex(0xfbcfe8);
+                dirLight.intensity = 1.1;
+                if (moonMesh) moonMesh.material.color.setHex(0xfde047);
+                if (starField) starField.material.size = 1.85;
+                lamps.forEach(l => { l.intensity = 1.85; });
+                showToast("✨ Aurora Starlight Night Sky 🌌");
+            } else {
+                btn.textContent = '✨';
+                scene.background.setHex(0x070c22);
+                scene.fog.color.setHex(0x091029);
+                hemiLight.color.setHex(0x818cf8);
+                hemiLight.intensity = 0.85;
+                dirLight.color.setHex(0xc7d2fe);
+                dirLight.intensity = 1.15;
+                if (moonMesh) moonMesh.material.color.setHex(0xfef9c3);
+                if (starField) starField.material.size = 1.45;
+                lamps.forEach(l => { l.intensity = 1.45; });
+                showToast("🌕 Full Moon & Silver Starlight Sky ✨");
+            }
         }
 
         function toggleSoloAarti() {
@@ -2164,7 +2271,7 @@
                 state.alokHoldHands = !state.alokHoldHands;
                 document.getElementById('pillion-label').textContent = state.alokHoldHands ? 'Hand-Holding Walk' : 'Follow Behind';
                 playSound('call');
-                showToast(state.alokHoldHands ? "Holding hands on our park walk! 🤝💕" : "Alok: Walking right behind you, BBU!");
+                showToast(state.alokHoldHands ? "Holding hands under the stars! 🤝💕" : "Alok: Walking right behind you, BBU!");
             } else {
                 state.alokSeated = !state.alokSeated;
                 playSound('seat');
@@ -2287,16 +2394,15 @@
                 playSound('hug');
                 updateVibes(10);
                 spawnFloatingHearts(state.benchPos, 8);
-                showToast("Sitting together overlooking the lake ✨💕");
+                showToast("Sitting together gazing at the moonlit lake 🌕💕");
             } else {
                 benchBtnText.textContent = 'Bench';
-                if (promptBtn) promptBtn.textContent = '🪑 Sit Together on Lakeside Bench ✨';
+                if (promptBtn) promptBtn.textContent = '🪑 Sit Together Under the Moon ✨';
                 state.pos.copy(state.benchPos).add(new THREE.Vector3(Math.sin(state.benchHeading) * 1.3, 0, Math.cos(state.benchHeading) * 1.3));
                 state.alokPos.copy(state.pos).add(new THREE.Vector3(1.0, 0, 0));
             }
         }
 
-        // --- DEDICATED LOCATION ACTIVITIES (PICNIC, BOATING, PHOTO, LANTERNS, GIFTS, TV ROOM) ---
         function goToSpot(spot) {
             if (state.sittingOnBench) toggleBenchSit();
             if (state.activeActivity) exitCurrentActivity();
@@ -2353,7 +2459,7 @@
             } else if (prev === 'tvroom') {
                 state.pos.copy(state.tvRoomPos).add(new THREE.Vector3(0, 0, 2.6));
                 state.alokPos.copy(state.pos).add(new THREE.Vector3(1.0, 0, 0));
-                showToast("Stepped outside the TV Lounge! 🌲");
+                showToast("Stepped outside the TV Lounge! 🌕");
             }
         }
 
@@ -2364,7 +2470,7 @@
             playSound('hug');
             updateVibes(14);
             spawnFloatingHearts(state.picnicPos, 8);
-            showToast("🧺 Cozy Picnic Date! Enjoying cake & tea together 💕");
+            showToast("🧺 Starlit Picnic Date! Enjoying cake & tea together 💕");
         }
 
         function startBoatingActivity() {
@@ -2374,7 +2480,7 @@
             state.boatHeading = -Math.PI / 2;
             playSound('seat');
             updateVibes(15);
-            showToast("🚣 Boating on the Lake! Use Joystick / WASD to row together!");
+            showToast("🚣 Moonlit Boating! Use Joystick / WASD to row together!");
         }
 
         function startPhotoMode() {
@@ -2410,32 +2516,31 @@
             renderer.render(scene, camera);
             try {
                 const link = document.createElement('a');
-                link.download = 'Aarti_Alok_Park_Memory.png';
+                link.download = 'Aarti_Alok_Starry_Memory.png';
                 link.href = canvas.toDataURL('image/png');
                 link.click();
-                showToast("📷 Memory Saved! Downloaded Aarti_Alok_Park_Memory.png 💖");
+                showToast("📷 Memory Saved! Downloaded Aarti_Alok_Starry_Memory.png 💖");
             } catch (e) {
                 showToast("📷 Snapshot Captured! 💖");
             }
         }
 
         function startLanternNight() {
-            if (!state.isDeepNight) toggleLighting();
             playSound('hug');
             updateVibes(15);
             const lMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
-            for (let i = 0; i < 14; i++) {
+            for (let i = 0; i < 16; i++) {
                 const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.10, 0.28, 10), lMat);
                 lantern.position.copy(state.lanternGrovePos).add(new THREE.Vector3(
                     (Math.random() - 0.5) * 6,
                     1.2 + Math.random() * 1.5,
                     (Math.random() - 0.5) * 6
                 ));
-                lantern.userData = { vy: 0.7 + Math.random() * 0.5, life: 12 };
+                lantern.userData = { vy: 0.7 + Math.random() * 0.5, life: 14 };
                 scene.add(lantern);
                 skyLanterns.push(lantern);
             }
-            showToast("🏮 Sky Lanterns Released! Making a wish together ✨🌙");
+            showToast("🏮 Sky Lanterns Floating Up into the Stars ✨🌕");
         }
 
         function openGiftModal() {
@@ -2658,6 +2763,12 @@
             const dt = Math.min(clock.getDelta(), 0.05);
             const elapsed = clock.getElapsedTime();
 
+            // Gentle Starlight Twinkle & Sky Rotation
+            if (starField) {
+                starField.rotation.y = elapsed * 0.004;
+                starField.material.opacity = 0.78 + Math.sin(elapsed * 2.2) * 0.18;
+            }
+
             // Update TV Idle Screen or Photo Slideshow
             if (state.tvMediaMode === 'idle') {
                 updateTvIdleScreen(elapsed);
@@ -2675,7 +2786,6 @@
                 }
             }
 
-            // Gather Throttle & Steering Input
             let throttle = 0;
             let turn = 0;
             if (state.keys.w) throttle += 1;
@@ -2688,7 +2798,6 @@
                 turn = -state.joy.x;
             }
 
-            // Auto-exit stationary activities if player moves joystick/WASD
             if (state.sittingOnBench && (Math.abs(throttle) > 0.25 || Math.abs(turn) > 0.25)) {
                 toggleBenchSit();
             }
@@ -2696,7 +2805,6 @@
                 exitCurrentActivity();
             }
 
-            // Movement Physics
             if (state.activeActivity === 'boating') {
                 state.boatHeading += turn * 1.4 * dt;
                 const boatSpeed = throttle * 3.8;
@@ -2738,7 +2846,7 @@
                 }
             }
 
-            // Contextual Prompts (Bench vs 6 Activity Locations)
+            // Contextual Prompts
             const nearBench = state.pos.distanceTo(state.benchPos) < 4.5;
             const benchPrompt = document.getElementById('bench-prompt');
             if ((nearBench || state.sittingOnBench) && !state.activeActivity) {
@@ -2788,7 +2896,6 @@
                 actPrompt.classList.add('hidden');
             }
 
-            // Update Timers & Held Gift
             if (state.aartiActionTimer > 0) {
                 state.aartiActionTimer -= dt;
                 if (state.aartiActionTimer <= 0) state.aartiAction = 'idle';
@@ -2817,9 +2924,8 @@
                 state.alokKnockHeight = 0;
             }
 
-            // --- POSE CHARACTERS & VEHICLES BY ACTIVITY / TRAVEL MODE ---
+            // Pose Characters & Vehicles
             if (state.activeActivity === 'tvroom') {
-                // Sitting side-by-side on the plush sofa watching TV
                 aarti.root.position.set(state.tvRoomPos.x - 0.52, -0.14, state.tvRoomPos.z + 1.05);
                 aarti.root.rotation.y = Math.PI;
                 aarti.leftLegPivot.rotation.x = -1.35;
@@ -2941,7 +3047,6 @@
                         alok.rightArmPivot.rotation.x = THREE.MathUtils.lerp(alok.rightArmPivot.rotation.x, 0, dt * 10);
                     }
 
-                    // Link inner hands when Hand-Holding Walk is active
                     if (state.alokHoldHands && distToTarget < 0.35) {
                         aarti.rightArmPivot.rotation.set(-0.35, 0, -0.28);
                         alok.leftArmPivot.rotation.set(-0.35, 0, 0.28);
@@ -2951,7 +3056,6 @@
                 alok.root.position.z = state.alokPos.z;
                 alok.root.rotation.y = state.alokHeading;
             } else {
-                // Riding Scooty or Bicycle
                 const activeVeh = state.travelMode === 'scooty' ? scooty : cycle;
                 activeVeh.root.position.copy(state.pos);
                 activeVeh.root.rotation.y = state.heading;
@@ -3007,7 +3111,6 @@
                 }
             }
 
-            // Aarti Action Animations (Slap, Punch, Kick, Hug, Kiss)
             if (state.aartiAction === 'slap' || state.aartiAction === 'punch') {
                 const swing = Math.sin((0.65 - state.aartiActionTimer) * Math.PI * 3);
                 aarti.rightArmPivot.rotation.x = -1.6 + swing * 0.8;
@@ -3028,7 +3131,6 @@
                 alok.headGroup.rotation.x = 0;
             }
 
-            // Alok Comical Hit Wobble
             if (state.alokHitTimer > 0) {
                 alok.headGroup.rotation.z = Math.sin(elapsed * 26) * 0.25;
                 alok.root.rotation.z = Math.sin(elapsed * 20) * 0.12;
@@ -3037,14 +3139,12 @@
                 alok.root.rotation.z = 0;
             }
 
-            // Twin Pigtails Gentle Breeze Sway
             if (aarti.pigtailPivots) {
                 const wind = Math.abs(state.speed) * 0.08 + Math.sin(elapsed * 3) * 0.06;
                 aarti.pigtailPivots[0].rotation.x = wind;
                 aarti.pigtailPivots[1].rotation.x = wind;
             }
 
-            // Animate Fireflies, Floating Hearts & Sky Lanterns
             fireflies.forEach(ff => {
                 ff.position.y = ff.userData.baseY + Math.sin(elapsed * 1.8 + ff.userData.phase) * 0.35;
                 ff.position.x = ff.userData.baseX + Math.cos(elapsed * 1.1 + ff.userData.phase) * 0.45;
@@ -3072,7 +3172,6 @@
                 }
             }
 
-            // Camera Framing
             let focusTarget = aarti.root.position.clone().add(new THREE.Vector3(0, 1.25, 0));
             let desiredCamPos = new THREE.Vector3();
 
@@ -3118,7 +3217,6 @@
             renderer.render(scene, camera);
         }
 
-        // Start main animation loop immediately
         animate();
     </script>
 </body>
