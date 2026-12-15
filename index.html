@@ -170,7 +170,7 @@
         </button>
     </div>
 
-    <!-- Contextual Activity Prompt (Picnic, Boating, Photo Arch, Lantern Grove, Gift Cart) -->
+    <!-- Contextual Activity Prompt (Picnic, Boating, Photo Arch, Lantern Grove, Gift Cart, TV Room) -->
     <div id="activity-prompt" class="fixed top-20 left-1/2 -translate-x-1/2 z-20 hidden">
         <button onclick="triggerNearbyActivity()" id="btn-activity-action" class="game-btn pulse-glow bg-gradient-to-r from-emerald-800 to-teal-900 text-amber-100 font-bold px-5 py-2.5 rounded-full shadow-2xl border border-amber-300/50 text-xs sm:text-sm flex items-center gap-2">
             ✨ Start Activity
@@ -237,7 +237,7 @@
                 🔊 Sound On
             </button>
             <button id="btn-tv-next" onclick="nextTvSlide()" class="game-btn bg-teal-900/90 hover:bg-teal-800 text-teal-100 rounded-xl px-2.5 py-1.5 text-xs font-bold hidden">
-                ⏭️ Next Photo
+                ⏭️ Next
             </button>
             <button onclick="exitCurrentActivity()" class="game-btn bg-rose-950/90 hover:bg-rose-900 text-rose-200 rounded-xl px-2.5 py-1.5 text-xs font-bold border border-rose-400/30">
                 🚶‍♀️ Leave Sofa
@@ -332,12 +332,12 @@
             <div class="text-4xl mb-2">🌲🛵🏮</div>
             <h2 class="title-font text-2xl font-bold text-stone-100 mb-1">Aarti & Alok's 3D Park Ride</h2>
             <p class="text-xs sm:text-sm text-stone-300 mb-4">
-                Explore a lush anime-inspired park with Aarti & Alok! Hold hands on a meadow stroll, ride a scooty or cycle, enjoy a picnic date, row a boat on the lake, release sky lanterns, take photos, or exchange sweet gifts.
+                Explore a lush anime-inspired park with Aarti & Alok! Hold hands on a meadow stroll, ride a scooty or cycle, enjoy a picnic date, row a boat on the lake, release sky lanterns, take photos, or watch videos together on the TV sofa.
             </p>
             <div class="grid grid-cols-2 gap-2 text-left text-xs bg-black/40 border border-emerald-500/20 p-3 rounded-2xl mb-5 text-emerald-200">
                 <div>🚶‍♀️ <b>Modes:</b> Walk / Scooty / Cycle</div>
                 <div>🧺 <b>Dates:</b> Picnic, Boat & Bench</div>
-                <div>📸 <b>Memories:</b> Photo Arch & Gifts</div>
+                <div>📺 <b>TV Room:</b> Watch Videos on Sofa</div>
                 <div>🏮 <b>Night:</b> Sky Lantern Terrace</div>
             </div>
             <button onclick="startGame()" class="game-btn w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-700 to-teal-800 border border-emerald-400/40 text-white font-bold text-base shadow-lg">
@@ -349,17 +349,18 @@
     <script>
         /**
          * ============================================================================
-         * 🎁 SURPRISE TV MEDIA CONFIG (PRE-LOAD YOUR VIDEO OR PHOTOS HERE!)
+         * 🎁 SURPRISE TV MEDIA CONFIG (PRE-LOAD YOUR VIDEOS OR PHOTOS HERE!)
          * ============================================================================
-         * Paste your direct video link (.mp4 / .webm) or photo links below so they
-         * play AUTOMATICALLY when Aarti & Alok sit on the TV Room sofa!
+         * Upload your video files (e.g., our_video.mp4, our_video2.mp4) into the same
+         * GitHub folder as index.html and list them below. They will play automatically
+         * in sequence when Aarti & Alok sit on the TV Room sofa!
          */
         const SURPRISE_TV_MEDIA = {
-            // Example: 'https://your-link.com/our-video.mp4' or './our_video.mp4'
-            videoUrl: '',
-            // Example: ['https://your-link.com/photo1.jpg', './photo2.jpg']
+            videoUrls: [
+                './our_video.mp4',
+                './our_video2.mp4'
+            ],
             photoUrls: [],
-            // Romantic messages shown on the built-in TV surprise reel if no URL is pasted yet
             loveNotes: [
                 { title: '💖 Happy Surprise, BBU! 💖', subtitle: 'Every moment with you is my favorite adventure ✨' },
                 { title: '🛵 Our Twilight Rides & Walks', subtitle: 'From park benches to sky lanterns — forever with you 💕' },
@@ -372,15 +373,13 @@
          * AARTI (BBU) & ALOK 3D PARK ADVENTURE - COMPLETE SINGLE-FILE THREE.JS GAME
          * ============================================================================
          */
-
-        // --- GLOBAL GAME STATE ---
         const state = {
             started: false,
             soundEnabled: true,
             travelMode: 'walk', // 'walk' | 'scooty' | 'cycle'
             outfitMode: 'casual', // 'casual' | 'tactical'
             alokSeated: false,
-            alokHoldHands: true, // In walk mode: true = holds hands side-by-side, false = trails behind
+            alokHoldHands: true, // Hand-holding walk when side-by-side
             soloAarti: false,
             sittingOnBench: false,
             cameraMode: 'follow', // 'follow' | 'orbit' | 'cinematic'
@@ -399,15 +398,14 @@
             parkedVehiclePos: new THREE.Vector3(3.2, 0, 16.5),
             parkedVehicleHeading: Math.PI * 0.85,
 
-            // Alok's Independent State
-            alokPos: new THREE.Vector3(1.1, 0, 15.2),
+            // Alok's Independent State & Knockback Physics
+            alokPos: new THREE.Vector3(0.85, 0, 15.1),
             alokHeading: Math.PI,
             alokWalkCycle: 0,
             alokHitTimer: 0,
             alokHitType: null,
-            alokKnockbackVel: new THREE.Vector3(0, 0, 0),
-            alokKnockbackVert: 0,
-            alokKnockbackY: 0,
+            alokKnockVel: new THREE.Vector3(0, 0, 0),
+            alokKnockHeight: 0,
 
             // Aarti's Action Animation State
             aartiAction: 'idle',
@@ -426,11 +424,13 @@
             isDraggingCam: false,
             lastPointer: { x: 0, y: 0 },
 
-            // World Landmarks & 6 Distinct Activity Spots
+            // World Landmarks
             benchPos: new THREE.Vector3(-18, 0, -14),
             benchHeading: Math.PI * 0.25,
             pondCenter: new THREE.Vector3(-28, 0, -24),
             stallPos: new THREE.Vector3(18, 0, -12),
+
+            // Distinct Activity Locations
             picnicPos: new THREE.Vector3(14, 0, 12),
             dockPos: new THREE.Vector3(-14.5, 0, -24),
             photoArchPos: new THREE.Vector3(0, 0, -21),
@@ -439,7 +439,7 @@
             tvRoomPos: new THREE.Vector3(16, 0, -24),
 
             // Active Activity States
-            activeActivity: null, // null | 'picnic' | 'boating' | 'photo' | 'tvroom'
+            activeActivity: null, // null | 'picnic' | 'boating' | 'photo' | 'lantern' | 'gift' | 'tvroom'
             nearbySpot: null,
             photoPoseIndex: 0,
             boatPos: new THREE.Vector3(-18.5, 0.08, -24),
@@ -449,6 +449,8 @@
 
             // TV Media Playback State
             tvMediaMode: 'idle', // 'idle' | 'video' | 'photos'
+            tvVideos: [],
+            tvVideoIndex: 0,
             tvPhotos: [],
             tvPhotoIndex: 0,
             tvSlideTimer: 0
@@ -525,10 +527,10 @@
                     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
                     osc.start(now);
                     osc.stop(now + 0.33);
-                } else if (type === 'hug' || type === 'treat' || type === 'kiss') {
+                } else if (type === 'hug' || type === 'kiss' || type === 'treat' || type === 'shutter') {
                     osc.type = 'sine';
-                    osc.frequency.setValueAtTime(440, now);
-                    osc.frequency.setValueAtTime(554.37, now + 0.11);
+                    osc.frequency.setValueAtTime(type === 'shutter' ? 980 : 440, now);
+                    osc.frequency.setValueAtTime(type === 'shutter' ? 1320 : 554.37, now + 0.11);
                     osc.frequency.setValueAtTime(659.25, now + 0.22);
                     gain.gain.setValueAtTime(0.15, now);
                     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
@@ -542,14 +544,6 @@
                     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
                     osc.start(now);
                     osc.stop(now + 0.15);
-                } else if (type === 'shutter') {
-                    osc.type = 'triangle';
-                    osc.frequency.setValueAtTime(1200, now);
-                    osc.frequency.exponentialRampToValueAtTime(240, now + 0.08);
-                    gain.gain.setValueAtTime(0.22, now);
-                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-                    osc.start(now);
-                    osc.stop(now + 0.1);
                 }
             } catch (e) {
                 console.warn('Audio error:', e);
@@ -570,7 +564,6 @@
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-        renderer.shadowMap.autoUpdate = true;
         renderer.outputEncoding = THREE.sRGBEncoding;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
         renderer.toneMappingExposure = 1.18;
@@ -593,6 +586,29 @@
         dirLight.shadow.camera.bottom = -d;
         dirLight.shadow.bias = -0.0005;
         scene.add(dirLight);
+
+        // --- FLOATING 3D HEARTS SYSTEM ---
+        const floatingHearts = [];
+        const heartGeo = new THREE.OctahedronGeometry(0.11, 0);
+        const heartMat = new THREE.MeshBasicMaterial({ color: 0xfb7185 });
+
+        function spawnFloatingHearts(origin, count = 8) {
+            for (let i = 0; i < count; i++) {
+                const h = new THREE.Mesh(heartGeo, heartMat);
+                h.position.copy(origin).add(new THREE.Vector3(
+                    (Math.random() - 0.5) * 1.4,
+                    1.1 + Math.random() * 0.7,
+                    (Math.random() - 0.5) * 1.4
+                ));
+                h.userData = {
+                    vy: 0.9 + Math.random() * 0.6,
+                    life: 1.5 + Math.random() * 0.6,
+                    phase: Math.random() * Math.PI * 2
+                };
+                scene.add(h);
+                floatingHearts.push(h);
+            }
+        }
 
         // --- PROCEDURAL TEXTURE HELPERS ---
         function createFloralArmorTexture() {
@@ -651,16 +667,15 @@
                 ctx.fill();
             });
 
-            // Forehead bindi
             ctx.fillStyle = '#1b1110';
             ctx.beginPath();
             ctx.arc(512, 432, 6.5, 0, Math.PI * 2);
             ctx.fill();
 
-            // Arched Eyebrows
             [-1, 1].forEach(side => {
                 const ex = 512 + side * 108;
                 const ey = 486;
+
                 ctx.fillStyle = '#191210';
                 ctx.beginPath();
                 ctx.moveTo(ex - side * 56, ey - 36);
@@ -670,13 +685,6 @@
                 ctx.fill();
             });
 
-            // Nose stud
-            ctx.fillStyle = '#fff5d6';
-            ctx.beginPath();
-            ctx.arc(536, 582, 3.6, 0, Math.PI * 2);
-            ctx.fill();
-
-            // Contoured Rose-Tinted Lips
             const lx = 512;
             const ly = 656;
             ctx.fillStyle = '#b9535c';
@@ -689,20 +697,13 @@
             ctx.closePath();
             ctx.fill();
 
-            ctx.fillStyle = '#d16872';
+            ctx.fillStyle = '#d9757e';
             ctx.beginPath();
             ctx.moveTo(lx - 54, ly + 1);
             ctx.quadraticCurveTo(lx, ly + 28, lx + 54, ly + 1);
             ctx.quadraticCurveTo(lx, ly + 6, lx - 54, ly + 1);
             ctx.closePath();
             ctx.fill();
-
-            ctx.strokeStyle = '#6e2830';
-            ctx.lineWidth = 2.6;
-            ctx.beginPath();
-            ctx.moveTo(lx - 58, ly);
-            ctx.quadraticCurveTo(lx, ly + 6, lx + 58, ly);
-            ctx.stroke();
 
             const diffuseTex = new THREE.CanvasTexture(c);
             diffuseTex.encoding = THREE.sRGBEncoding;
@@ -724,11 +725,7 @@
                 ctx.lineWidth = 1.5;
                 ctx.beginPath();
                 ctx.moveTo(x, 0);
-                ctx.bezierCurveTo(
-                    x + Math.sin(x * 0.1) * 5, 170,
-                    x - Math.sin(x * 0.1) * 5, 340,
-                    x, 512
-                );
+                ctx.bezierCurveTo(x + 5, 170, x - 5, 340, x, 512);
                 ctx.stroke();
             }
             const tex = new THREE.CanvasTexture(c);
@@ -766,15 +763,9 @@
         // --- BUILD 3D CHARACTERS ---
         function createAartiCharacter() {
             const root = new THREE.Group();
-
             const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0c7ac, roughness: 0.48, metalness: 0.02 });
             const faceMat = new THREE.MeshStandardMaterial({ map: createAartiFaceTextures(), roughness: 0.45, metalness: 0.02 });
-            const hairMat = new THREE.MeshStandardMaterial({
-                map: createHairStrandTexture(),
-                color: 0x36241c,
-                roughness: 0.38,
-                metalness: 0.08
-            });
+            const hairMat = new THREE.MeshStandardMaterial({ map: createHairStrandTexture(), color: 0x36241c, roughness: 0.38, metalness: 0.08 });
 
             const sageBlouseMat = new THREE.MeshStandardMaterial({ map: createFabricTexture('#b5c7b2', '#8fa38c'), roughness: 0.62 });
             const khakiPantsMat = new THREE.MeshStandardMaterial({ map: createFabricTexture('#c8b79e', '#ab9980'), roughness: 0.72 });
@@ -873,15 +864,6 @@
             torsoGroup.add(neckScarf);
             tacticalOutfitParts.push(neckScarf);
 
-            [-0.19, 0.19].forEach(sx => {
-                const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.84, 0.02), sageScarfMat);
-                scarfTail.position.set(sx, 0.92, -0.16);
-                scarfTail.rotation.x = 0.16;
-                scarfTail.visible = false;
-                torsoGroup.add(scarfTail);
-                tacticalOutfitParts.push(scarfTail);
-            });
-
             // Sculpted Anime Head & 3D Eyes
             const headGroup = new THREE.Group();
             headGroup.position.y = 1.56;
@@ -894,7 +876,6 @@
                 let x = posAttr.getX(i);
                 let y = posAttr.getY(i);
                 let z = posAttr.getZ(i);
-
                 if (z > 0.03) {
                     const frontRatio = (z - 0.03) / 0.165;
                     z -= frontRatio * frontRatio * 0.036;
@@ -905,10 +886,7 @@
                 }
                 x *= 0.88;
                 posAttr.setXYZ(i, x, y, z);
-
-                const u = Math.max(0.01, Math.min(0.99, 0.5 + x / 0.38));
-                const v = Math.max(0.01, Math.min(0.99, 0.5 + y / 0.42));
-                uvAttr.setXY(i, u, v);
+                uvAttr.setXY(i, Math.max(0.01, Math.min(0.99, 0.5 + x / 0.38)), Math.max(0.01, Math.min(0.99, 0.5 + y / 0.42)));
             }
             headGeo.computeVertexNormals();
 
@@ -945,10 +923,7 @@
                 catchlight.position.set(-0.005, 0.006, 0.008);
                 eyeGroup.add(catchlight);
 
-                const upperLash = new THREE.Mesh(
-                    new THREE.TorusGeometry(0.026, 0.0032, 6, 16, Math.PI * 0.85),
-                    lashMat
-                );
+                const upperLash = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0032, 6, 16, Math.PI * 0.85), lashMat);
                 upperLash.rotation.z = Math.PI * 0.075;
                 upperLash.position.z = 0.005;
                 eyeGroup.add(upperLash);
@@ -966,10 +941,7 @@
                 headGroup.add(ear);
             });
 
-            const hairCap = new THREE.Mesh(
-                new THREE.SphereGeometry(0.205, 28, 28, 0, Math.PI * 2, 0, Math.PI * 0.64),
-                hairMat
-            );
+            const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.205, 28, 28, 0, Math.PI * 2, 0, Math.PI * 0.64), hairMat);
             hairCap.scale.set(0.92, 1.02, 1.03);
             hairCap.rotation.x = -0.32;
             hairCap.position.set(0, 0.018, -0.015);
@@ -987,30 +959,8 @@
                 headGroup.add(sideStrand);
             });
 
-            return {
-                root,
-                headGroup,
-                casualOutfitParts,
-                tacticalOutfitParts,
-                skinMat
-            };
-        }
-
-        function attachAartiRemainingParts(aartiObj) {
-            const { root, headGroup } = aartiObj;
-            const hairMat = new THREE.MeshStandardMaterial({
-                map: createHairStrandTexture(),
-                color: 0x36241c,
-                roughness: 0.38,
-                metalness: 0.08
-            });
-            const skinMat = aartiObj.skinMat;
-            const sageBlouseMat = new THREE.MeshStandardMaterial({ map: createFabricTexture('#b5c7b2', '#8fa38c'), roughness: 0.62 });
-            const khakiPantsMat = new THREE.MeshStandardMaterial({ map: createFabricTexture('#c8b79e', '#ab9980'), roughness: 0.72 });
-            const creamSneakerMat = new THREE.MeshStandardMaterial({ color: 0xf0ece3, roughness: 0.55 });
-            const sneakerSoleMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.75 });
+            // Twin Pigtails
             const tieMat = new THREE.MeshStandardMaterial({ color: 0x7c967a, roughness: 0.5 });
-
             const pigtailPivots = [];
             [-1, 1].forEach(side => {
                 const ptPivot = new THREE.Group();
@@ -1036,8 +986,8 @@
 
                 pigtailPivots.push(ptPivot);
             });
-            aartiObj.pigtailPivots = pigtailPivots;
 
+            // Arms
             function buildArm(side) {
                 const pivot = new THREE.Group();
                 pivot.position.set(side * 0.222, 1.24, 0);
@@ -1049,11 +999,6 @@
                 shortSleeve.position.y = -0.085;
                 shortSleeve.castShadow = true;
                 pivot.add(shortSleeve);
-
-                const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.051, 0.009, 8, 16), sageBlouseMat);
-                cuff.rotation.x = Math.PI / 2;
-                cuff.position.y = -0.17;
-                pivot.add(cuff);
 
                 const upperSkinArm = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.038, 0.13, 14), skinMat);
                 upperSkinArm.position.y = -0.23;
@@ -1071,10 +1016,14 @@
                 return pivot;
             }
 
-            aartiObj.leftArmPivot = buildArm(-1);
-            aartiObj.rightArmPivot = buildArm(1);
-            root.add(aartiObj.leftArmPivot);
-            root.add(aartiObj.rightArmPivot);
+            const leftArmPivot = buildArm(-1);
+            const rightArmPivot = buildArm(1);
+            root.add(leftArmPivot);
+            root.add(rightArmPivot);
+
+            // Legs
+            const creamSneakerMat = new THREE.MeshStandardMaterial({ color: 0xf0ece3, roughness: 0.55 });
+            const sneakerSoleMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.75 });
 
             function buildLeg(side) {
                 const pivot = new THREE.Group();
@@ -1102,10 +1051,22 @@
                 return pivot;
             }
 
-            aartiObj.leftLegPivot = buildLeg(-1);
-            aartiObj.rightLegPivot = buildLeg(1);
-            root.add(aartiObj.leftLegPivot);
-            root.add(aartiObj.rightLegPivot);
+            const leftLegPivot = buildLeg(-1);
+            const rightLegPivot = buildLeg(1);
+            root.add(leftLegPivot);
+            root.add(rightLegPivot);
+
+            return {
+                root,
+                headGroup,
+                leftArmPivot,
+                rightArmPivot,
+                leftLegPivot,
+                rightLegPivot,
+                pigtailPivots,
+                casualOutfitParts,
+                tacticalOutfitParts
+            };
         }
 
         function createAlokFaceTexture() {
@@ -1196,18 +1157,9 @@
                 coatFront.castShadow = true;
                 torsoGroup.add(coatFront);
                 casualParts.push(coatFront);
-
-                const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.22, 0.03), trenchCoatMat);
-                lapel.position.set(side * 0.095, 1.28, 0.145);
-                lapel.rotation.z = side * -0.22;
-                torsoGroup.add(lapel);
-                casualParts.push(lapel);
             });
 
-            const coatBack = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.225, 0.255, 0.94, 20, 1, false, Math.PI * 0.62, Math.PI * 0.76),
-                trenchCoatMat
-            );
+            const coatBack = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.255, 0.94, 20, 1, false, Math.PI * 0.62, Math.PI * 0.76), trenchCoatMat);
             coatBack.scale.set(1.12, 1.0, 0.88);
             coatBack.position.set(0, 0.91, -0.02);
             coatBack.castShadow = true;
@@ -1275,41 +1227,16 @@
                 ir.scale.set(1, 1, 0.28);
                 ir.position.z = 0.004;
                 eg.add(ir);
-
-                const cl = new THREE.Mesh(new THREE.SphereGeometry(0.004, 8, 8), aEyeWhite);
-                cl.position.set(-0.005, 0.005, 0.007);
-                eg.add(cl);
             });
 
-            const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.052, 10), skinMat);
-            nose.position.set(0, -0.014, 0.178);
-            nose.rotation.x = 0.24;
-            headGroup.add(nose);
-
             const glassFrameMat = new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.58, roughness: 0.15 });
-            const glassLensMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.14, roughness: 0.05 });
-
             [-1, 1].forEach(side => {
                 const rim = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.0055, 8, 20), glassFrameMat);
                 rim.scale.set(1.18, 0.92, 1);
                 rim.position.set(side * 0.068, 0.012, 0.194);
                 rim.rotation.y = side * 0.14;
                 headGroup.add(rim);
-
-                const lens = new THREE.Mesh(new THREE.CircleGeometry(0.042, 20), glassLensMat);
-                lens.scale.set(1.18, 0.92, 1);
-                lens.position.set(side * 0.068, 0.012, 0.193);
-                lens.rotation.y = side * 0.14;
-                headGroup.add(lens);
-
-                const templeArm = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.006, 0.16), glassFrameMat);
-                templeArm.position.set(side * 0.122, 0.014, 0.11);
-                headGroup.add(templeArm);
             });
-
-            const glassBridge = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.006, 0.008), glassFrameMat);
-            glassBridge.position.set(0, 0.016, 0.198);
-            headGroup.add(glassBridge);
 
             const curlMat = new THREE.MeshStandardMaterial({ color: 0x161210, roughness: 0.72 });
             const hairBase = new THREE.Mesh(new THREE.SphereGeometry(0.222, 24, 24, 0, Math.PI * 2, 0, Math.PI * 0.65), curlMat);
@@ -1320,9 +1247,7 @@
             const curlCoords = [
                 [0, 0.21, 0.04, 0.075], [-0.09, 0.19, 0.06, 0.07], [0.09, 0.19, 0.06, 0.07],
                 [-0.14, 0.14, 0.04, 0.068], [0.14, 0.14, 0.04, 0.068], [-0.05, 0.17, 0.13, 0.062],
-                [0.05, 0.17, 0.13, 0.062], [0, 0.15, 0.15, 0.058], [-0.16, 0.08, -0.04, 0.072],
-                [0.16, 0.08, -0.04, 0.072], [0, 0.16, -0.14, 0.082], [-0.11, 0.12, -0.13, 0.076],
-                [0.11, 0.12, -0.13, 0.076]
+                [0.05, 0.17, 0.13, 0.062], [0, 0.16, -0.14, 0.082]
             ];
             curlCoords.forEach(([cx, cy, cz, cr]) => {
                 const puff = new THREE.Mesh(new THREE.SphereGeometry(cr, 12, 12), curlMat);
@@ -1334,9 +1259,6 @@
             function buildAlokArm(side) {
                 const pivot = new THREE.Group();
                 pivot.position.set(side * 0.255, 1.32, 0);
-
-                const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.066, 14, 14), trenchCoatMat);
-                pivot.add(shoulder);
 
                 const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.054, 0.28, 14), trenchCoatMat);
                 upperArm.position.y = -0.14;
@@ -1360,42 +1282,6 @@
             root.add(leftArmPivot);
             root.add(rightArmPivot);
 
-            // Held Gift Attachments on Alok's Right Hand
-            const heldRose = new THREE.Group();
-            heldRose.position.set(0, -0.54, 0.06);
-            heldRose.rotation.x = 0.6;
-            heldRose.visible = false;
-            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.26, 6), new THREE.MeshStandardMaterial({ color: 0x15803d }));
-            heldRose.add(stem);
-            const bud = new THREE.Mesh(new THREE.DodecahedronGeometry(0.045, 1), new THREE.MeshStandardMaterial({ color: 0xe11d48 }));
-            bud.position.y = 0.14;
-            heldRose.add(bud);
-            rightArmPivot.add(heldRose);
-
-            const heldTeddy = new THREE.Group();
-            heldTeddy.position.set(0, -0.52, 0.08);
-            heldTeddy.visible = false;
-            const tMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 });
-            const tBody = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), tMat);
-            heldTeddy.add(tBody);
-            const tHead = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 12), tMat);
-            tHead.position.y = 0.11;
-            heldTeddy.add(tHead);
-            [-0.045, 0.045].forEach(ex => {
-                const ear = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), tMat);
-                ear.position.set(ex, 0.16, 0);
-                heldTeddy.add(ear);
-            });
-            rightArmPivot.add(heldTeddy);
-
-            const heldChoco = new THREE.Mesh(
-                new THREE.BoxGeometry(0.14, 0.04, 0.14),
-                new THREE.MeshStandardMaterial({ color: 0xbe123c, roughness: 0.4 })
-            );
-            heldChoco.position.set(0, -0.54, 0.07);
-            heldChoco.visible = false;
-            rightArmPivot.add(heldChoco);
-
             function buildAlokLeg(side) {
                 const pivot = new THREE.Group();
                 pivot.position.set(side * 0.112, 0.62, 0);
@@ -1404,10 +1290,6 @@
                 thigh.position.y = -0.14;
                 thigh.castShadow = true;
                 pivot.add(thigh);
-
-                const cargoPocket = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.11, 0.085), cargoPantsMat);
-                cargoPocket.position.set(side * 0.078, -0.16, 0);
-                pivot.add(cargoPocket);
 
                 const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.070, 0.056, 0.24, 14), cargoPantsMat);
                 calf.position.y = -0.38;
@@ -1431,6 +1313,33 @@
             root.add(leftLegPivot);
             root.add(rightLegPivot);
 
+            // Held Gift Mesh (Rose / Teddy / Chocolates)
+            const giftGroup = new THREE.Group();
+            giftGroup.position.set(0, -0.52, 0.14);
+            giftGroup.visible = false;
+            rightArmPivot.add(giftGroup);
+
+            const roseStem = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.32, 8), new THREE.MeshStandardMaterial({ color: 0x15803d }));
+            roseStem.rotation.x = 0.5;
+            const roseBud = new THREE.Mesh(new THREE.DodecahedronGeometry(0.06, 1), new THREE.MeshStandardMaterial({ color: 0xe11d48 }));
+            roseBud.position.set(0, 0.12, 0.14);
+            const roseMesh = new THREE.Group();
+            roseMesh.add(roseStem, roseBud);
+            giftGroup.add(roseMesh);
+
+            const teddyMesh = new THREE.Group();
+            const tBody = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
+            const tHead = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+            tHead.position.y = 0.14;
+            teddyMesh.add(tBody, tHead);
+            giftGroup.add(teddyMesh);
+
+            const chocoMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.22, 0.05, 0.18),
+                new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.4 })
+            );
+            giftGroup.add(chocoMesh);
+
             const dizzyGroup = new THREE.Group();
             dizzyGroup.position.set(0, 1.98, 0);
             dizzyGroup.visible = false;
@@ -1453,9 +1362,10 @@
                 dizzyGroup,
                 casualParts,
                 tacticalParts,
-                heldRose,
-                heldTeddy,
-                heldChoco
+                giftGroup,
+                roseMesh,
+                teddyMesh,
+                chocoMesh
             };
         }
 
@@ -1483,11 +1393,6 @@
             seat.castShadow = true;
             root.add(seat);
 
-            const grabBar = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 8, 16, Math.PI), chromeMat);
-            grabBar.position.set(0, 0.82, -0.78);
-            grabBar.rotation.x = -0.35;
-            root.add(grabBar);
-
             const frontApron = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.68, 0.26), bodyMat);
             frontApron.position.set(0, 0.62, 0.48);
             frontApron.rotation.x = -0.22;
@@ -1505,35 +1410,9 @@
             bar.rotation.z = Math.PI / 2;
             handleGroup.add(bar);
 
-            [-0.34, 0.34].forEach(gx => {
-                const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.13, 12), trimMat);
-                grip.rotation.z = Math.PI / 2;
-                grip.position.x = gx;
-                handleGroup.add(grip);
-
-                const mirrorStem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 8), chromeMat);
-                mirrorStem.position.set(gx * 0.75, 0.11, 0.02);
-                mirrorStem.rotation.z = gx > 0 ? -0.3 : 0.3;
-                handleGroup.add(mirrorStem);
-
-                const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.065, 0.02), trimMat);
-                mirror.position.set(gx * 0.88, 0.19, 0.02);
-                handleGroup.add(mirror);
-            });
-
             const headlight = new THREE.Mesh(new THREE.CircleGeometry(0.075, 16), new THREE.MeshBasicMaterial({ color: 0xfef3c7 }));
             headlight.position.set(0, 0, 0.115);
             handleGroup.add(headlight);
-
-            const headSpot = new THREE.SpotLight(0xfde68a, 1.4, 24, Math.PI * 0.22, 0.45);
-            headSpot.position.set(0, 0, 0.14);
-            headSpot.target.position.set(0, -0.45, 6);
-            handleGroup.add(headSpot);
-            handleGroup.add(headSpot.target);
-
-            const taillight = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.07, 0.03), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-            taillight.position.set(0, 0.58, -0.81);
-            root.add(taillight);
 
             function makeWheel(zPos) {
                 const wg = new THREE.Group();
@@ -1552,7 +1431,7 @@
             const frontWheel = makeWheel(0.56);
             const rearWheel = makeWheel(-0.56);
 
-            return { root, handleGroup, frontWheel, rearWheel, headSpot };
+            return { root, handleGroup, frontWheel, rearWheel };
         }
 
         function createBicycle() {
@@ -1588,7 +1467,6 @@
             const carrier = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.36), chromeMat);
             carrier.position.set(0, 0.72, -0.54);
             root.add(carrier);
-            makeTube([0, 0.70, -0.66], [0, 0.35, -0.56], 0.012, chromeMat);
 
             const handleGroup = new THREE.Group();
             handleGroup.position.set(0, 0.92, 0.35);
@@ -1613,11 +1491,6 @@
                 const rim = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.012, 8, 28), chromeMat);
                 rim.rotation.y = Math.PI / 2;
                 wg.add(rim);
-                for (let sp = 0; sp < 6; sp++) {
-                    const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.58, 6), chromeMat);
-                    spoke.rotation.x = (sp / 6) * Math.PI;
-                    wg.add(spoke);
-                }
                 root.add(wg);
                 return wg;
             }
@@ -1628,23 +1501,26 @@
             return { root, handleGroup, frontWheel, rearWheel, pedalGroup };
         }
 
-        // --- BUILD NATURAL PARK ENVIRONMENT & 6 ACTIVITY SPOTS ---
+        // --- BUILD NATURAL PARK ENVIRONMENT & ALL 7 ACTIVITY LANDMARKS ---
         const lamps = [];
         const fireflies = [];
+        const skyLanterns = [];
         let waterMesh = null;
+        let boatGroup = null;
+        let leftOar = null;
+        let rightOar = null;
 
         function buildParkEnvironment() {
-            const groundGeo = new THREE.CircleGeometry(135, 64);
-            const groundMat = new THREE.MeshStandardMaterial({
-                map: createFabricTexture('#477b3b', '#294f2b'),
-                roughness: 0.98
-            });
-            const ground = new THREE.Mesh(groundGeo, groundMat);
+            // Lush Green Grass Ground
+            const ground = new THREE.Mesh(
+                new THREE.CircleGeometry(135, 64),
+                new THREE.MeshStandardMaterial({ map: createFabricTexture('#477b3b', '#294f2b'), roughness: 0.98 })
+            );
             ground.rotation.x = -Math.PI / 2;
             ground.receiveShadow = true;
             scene.add(ground);
 
-            // Winding Asphalt Loop & Bench Path
+            // Winding Asphalt Park Loop
             const roadMat = new THREE.MeshStandardMaterial({ color: 0x262b2c, roughness: 0.82 });
             const mainLoop = new THREE.Mesh(new THREE.RingGeometry(19, 24.5, 64), roadMat);
             mainLoop.rotation.x = -Math.PI / 2;
@@ -1652,21 +1528,11 @@
             mainLoop.receiveShadow = true;
             scene.add(mainLoop);
 
-            const benchPath = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 24), roadMat);
-            benchPath.rotation.x = -Math.PI / 2;
-            benchPath.rotation.z = Math.PI * 0.25;
-            benchPath.position.set(-14, 0.016, -10);
-            benchPath.receiveShadow = true;
-            scene.add(benchPath);
-
-            // Reflective Lake / Pond
-            const waterGeo = new THREE.CircleGeometry(14, 48);
-            const waterMat = new THREE.MeshStandardMaterial({
-                color: 0x3c8b83,
-                roughness: 0.22,
-                metalness: 0.18
-            });
-            waterMesh = new THREE.Mesh(waterGeo, waterMat);
+            // Emerald Reflective Lake
+            waterMesh = new THREE.Mesh(
+                new THREE.CircleGeometry(14, 48),
+                new THREE.MeshStandardMaterial({ color: 0x3c8b83, roughness: 0.22, metalness: 0.18 })
+            );
             waterMesh.rotation.x = -Math.PI / 2;
             waterMesh.position.set(state.pondCenter.x, 0.03, state.pondCenter.z);
             scene.add(waterMesh);
@@ -1679,14 +1545,14 @@
             pondRim.position.set(state.pondCenter.x, 0.04, state.pondCenter.z);
             scene.add(pondRim);
 
-            // Wooden Lakeside Bench
+            const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.72 });
+            const ironMat = new THREE.MeshStandardMaterial({ color: 0x1c1f21, metalness: 0.6, roughness: 0.4 });
+
+            // 1. LAKESIDE BENCH
             const benchGroup = new THREE.Group();
             benchGroup.position.copy(state.benchPos);
             benchGroup.rotation.y = state.benchHeading;
             scene.add(benchGroup);
-
-            const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.72 });
-            const ironMat = new THREE.MeshStandardMaterial({ color: 0x1c1f21, metalness: 0.6, roughness: 0.4 });
 
             const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.09, 0.62), woodMat);
             benchSeat.position.y = 0.46;
@@ -1705,92 +1571,274 @@
                 benchGroup.add(leg);
             });
 
-            // Vintage Streetlamps
-            const lampCoords = [[-16, -12], [-22, -17], [15, 14], [-14, 18], [21, -8], [0, -22], [18, 8]];
-            const poleMat = new THREE.MeshStandardMaterial({ color: 0x1c2220, metalness: 0.6, roughness: 0.4 });
-            const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
+            // 2. PICNIC DATE MEADOW SPOT
+            const picnicGroup = new THREE.Group();
+            picnicGroup.position.copy(state.picnicPos);
+            scene.add(picnicGroup);
 
-            lampCoords.forEach(([lx, lz], idx) => {
-                const lg = new THREE.Group();
-                lg.position.set(lx, 0, lz);
-                scene.add(lg);
-
-                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.10, 4.2, 10), poleMat);
-                pole.position.y = 2.1;
-                pole.castShadow = true;
-                lg.add(pole);
-
-                const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), bulbMat);
-                lantern.position.y = 4.35;
-                lg.add(lantern);
-
-                if (idx < 4) {
-                    const ptLight = new THREE.PointLight(0xf59e0b, 1.35, 18);
-                    ptLight.position.y = 4.2;
-                    lg.add(ptLight);
-                    lamps.push(ptLight);
+            const bCanvas = document.createElement('canvas');
+            bCanvas.width = 256;
+            bCanvas.height = 256;
+            const bCtx = bCanvas.getContext('2d');
+            for (let y = 0; y < 8; y++) {
+                for (let x = 0; x < 8; x++) {
+                    bCtx.fillStyle = (x + y) % 2 === 0 ? '#e11d48' : '#fff1f2';
+                    bCtx.fillRect(x * 32, y * 32, 32, 32);
                 }
-            });
-
-            // Cozy Momos & Chai Stall
-            const stallGroup = new THREE.Group();
-            stallGroup.position.copy(state.stallPos);
-            stallGroup.rotation.y = -Math.PI * 0.3;
-            scene.add(stallGroup);
-
-            const counter = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.05, 1.2), woodMat);
-            counter.position.y = 0.525;
-            counter.castShadow = true;
-            stallGroup.add(counter);
-
-            const canopy = new THREE.Mesh(
-                new THREE.ConeGeometry(2.2, 0.9, 4),
-                new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.7 })
+            }
+            const blanket = new THREE.Mesh(
+                new THREE.PlaneGeometry(3.2, 2.6),
+                new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(bCanvas), roughness: 0.85 })
             );
-            canopy.position.y = 2.65;
-            canopy.rotation.y = Math.PI / 4;
-            stallGroup.add(canopy);
+            blanket.rotation.x = -Math.PI / 2;
+            blanket.position.y = 0.025;
+            blanket.receiveShadow = true;
+            picnicGroup.add(blanket);
 
-            [[-1.25, -0.5], [1.25, -0.5], [-1.25, 0.5], [1.25, 0.5]].forEach(([px, pz]) => {
-                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.3, 8), woodMat);
-                post.position.set(px, 1.15, pz);
-                stallGroup.add(post);
+            const basket = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.34, 0.38), new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.8 }));
+            basket.position.set(0, 0.19, -0.55);
+            basket.castShadow = true;
+            picnicGroup.add(basket);
+
+            const cake = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 16), new THREE.MeshStandardMaterial({ color: 0xfda4af }));
+            cake.position.set(0, 0.09, 0.05);
+            picnicGroup.add(cake);
+
+            // 3. BOATING WOODEN PIER & ROWBOAT
+            const dockGroup = new THREE.Group();
+            dockGroup.position.copy(state.dockPos);
+            scene.add(dockGroup);
+
+            const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.14, 1.8), woodMat);
+            pierDeck.position.set(-0.8, 0.24, 0);
+            pierDeck.castShadow = true;
+            dockGroup.add(pierDeck);
+
+            boatGroup = new THREE.Group();
+            boatGroup.position.copy(state.boatPos);
+            boatGroup.rotation.y = state.boatHeading;
+            scene.add(boatGroup);
+
+            const hullMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.55 });
+            const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.45, 2.5, 12, 1, false, 0, Math.PI), hullMat);
+            hull.rotation.z = Math.PI / 2;
+            hull.rotation.y = Math.PI / 2;
+            hull.scale.set(1.0, 0.55, 1.0);
+            hull.position.y = 0.22;
+            hull.castShadow = true;
+            boatGroup.add(hull);
+
+            [-0.45, 0.45].forEach(sz => {
+                const bSeat = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.06, 0.28), woodMat);
+                bSeat.position.set(0, 0.28, sz);
+                boatGroup.add(bSeat);
             });
 
-            // Pine & Oak Trees around the Park
-            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x2e2118, roughness: 0.9 });
-            const pineMat = new THREE.MeshStandardMaterial({ color: 0x172b20, roughness: 0.85 });
-            const oakMat = new THREE.MeshStandardMaterial({ color: 0x223b28, roughness: 0.85 });
+            leftOar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 0.08), woodMat);
+            leftOar.position.set(-0.75, 0.34, 0);
+            boatGroup.add(leftOar);
 
-            for (let i = 0; i < 65; i++) {
-                const angle = (i / 65) * Math.PI * 2 + (i % 3) * 0.12;
-                const radius = 27 + (i * 7 % 55);
+            rightOar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 0.08), woodMat);
+            rightOar.position.set(0.75, 0.34, 0);
+            boatGroup.add(rightOar);
+
+            // 4. PHOTO MODE FLORAL HEART ARCHWAY
+            const archGroup = new THREE.Group();
+            archGroup.position.copy(state.photoArchPos);
+            scene.add(archGroup);
+
+            const archRing = new THREE.Mesh(
+                new THREE.TorusGeometry(1.75, 0.14, 12, 32, Math.PI),
+                new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.8 })
+            );
+            archRing.position.y = 1.6;
+            archGroup.add(archRing);
+
+            [-1.75, 1.75].forEach(ax => {
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 1.65, 10), woodMat);
+                post.position.set(ax, 0.82, 0);
+                archGroup.add(post);
+            });
+
+            const blossomColors = [0xf43f5e, 0xfb7185, 0xfef08a, 0xfda4af];
+            for (let b = 0; b <= 18; b++) {
+                const ang = (b / 18) * Math.PI;
+                const fl = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.16, 8, 8),
+                    new THREE.MeshStandardMaterial({ color: blossomColors[b % blossomColors.length] })
+                );
+                fl.position.set(Math.cos(ang) * 1.75, 1.6 + Math.sin(ang) * 1.75, 0.08);
+                archGroup.add(fl);
+            }
+
+            // 5. LANTERN NIGHT TERRACE
+            const lanternTerrace = new THREE.Group();
+            lanternTerrace.position.copy(state.lanternGrovePos);
+            scene.add(lanternTerrace);
+
+            const stonePad = new THREE.Mesh(
+                new THREE.CylinderGeometry(3.2, 3.4, 0.14, 24),
+                new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.9 })
+            );
+            stonePad.position.y = 0.07;
+            stonePad.receiveShadow = true;
+            lanternTerrace.add(stonePad);
+
+            [[-2.2, -1.8], [2.2, -1.8], [-2.2, 1.8], [2.2, 1.8]].forEach(([px, pz]) => {
+                const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.5, 8), new THREE.MeshStandardMaterial({ color: 0x64748b }));
+                pillar.position.set(px, 0.75, pz);
+                lanternTerrace.add(pillar);
+
+                const orb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+                orb.position.set(px, 1.68, pz);
+                lanternTerrace.add(orb);
+            });
+
+            // 6. GIFT KIOSK CART
+            const giftCart = new THREE.Group();
+            giftCart.position.copy(state.giftCartPos);
+            giftCart.rotation.y = Math.PI * 0.25;
+            scene.add(giftCart);
+
+            const cartBase = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.95, 1.1), woodMat);
+            cartBase.position.y = 0.48;
+            cartBase.castShadow = true;
+            giftCart.add(cartBase);
+
+            const cartRoof = new THREE.Mesh(new THREE.ConeGeometry(1.9, 0.75, 4), new THREE.MeshStandardMaterial({ color: 0xbe123c }));
+            cartRoof.position.y = 2.45;
+            cartRoof.rotation.y = Math.PI / 4;
+            giftCart.add(cartRoof);
+
+            [[-1.05, -0.45], [1.05, -0.45], [-1.05, 0.45], [1.05, 0.45]].forEach(([px, pz]) => {
+                const p = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.1, 8), woodMat);
+                p.position.set(px, 1.05, pz);
+                giftCart.add(p);
+            });
+
+            // 7. COZY TV & SOFA LOUNGE PAVILION
+            const tvRoomGroup = new THREE.Group();
+            tvRoomGroup.position.copy(state.tvRoomPos);
+            scene.add(tvRoomGroup);
+
+            const floorDeck = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.16, 5.6), woodMat);
+            floorDeck.position.y = 0.08;
+            floorDeck.receiveShadow = true;
+            tvRoomGroup.add(floorDeck);
+
+            const rug = new THREE.Mesh(
+                new THREE.PlaneGeometry(4.4, 3.4),
+                new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.92 })
+            );
+            rug.rotation.x = -Math.PI / 2;
+            rug.position.y = 0.17;
+            tvRoomGroup.add(rug);
+
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x3b271c, roughness: 0.85 });
+            const backWall = new THREE.Mesh(new THREE.BoxGeometry(6.2, 3.1, 0.18), wallMat);
+            backWall.position.set(0, 1.62, -2.65);
+            backWall.castShadow = true;
+            tvRoomGroup.add(backWall);
+
+            const roof = new THREE.Mesh(
+                new THREE.BoxGeometry(6.8, 0.22, 6.2),
+                new THREE.MeshStandardMaterial({ color: 0x261a14, roughness: 0.8 })
+            );
+            roof.position.y = 3.22;
+            roof.castShadow = true;
+            tvRoomGroup.add(roof);
+
+            [[-2.9, 2.5], [2.9, 2.5], [-2.9, -2.5], [2.9, -2.5]].forEach(([px, pz]) => {
+                const col = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 3.1, 10), woodMat);
+                col.position.set(px, 1.6, pz);
+                col.castShadow = true;
+                tvRoomGroup.add(col);
+            });
+
+            // Plush Sofa facing the TV
+            const sofaMat = new THREE.MeshStandardMaterial({ color: 0xbe123c, roughness: 0.72 });
+            const sofaSeat = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.36, 0.86), sofaMat);
+            sofaSeat.position.set(0, 0.36, 1.15);
+            sofaSeat.castShadow = true;
+            tvRoomGroup.add(sofaSeat);
+
+            const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.72, 0.24), sofaMat);
+            sofaBack.position.set(0, 0.78, 1.48);
+            sofaBack.castShadow = true;
+            tvRoomGroup.add(sofaBack);
+
+            [-1.34, 1.34].forEach(ax => {
+                const arm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.56, 0.92), sofaMat);
+                arm.position.set(ax, 0.46, 1.15);
+                arm.castShadow = true;
+                tvRoomGroup.add(arm);
+            });
+
+            // TV Console & Smart TV Frame
+            const tvStand = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.52, 0.55), woodMat);
+            tvStand.position.set(0, 0.42, -2.25);
+            tvStand.castShadow = true;
+            tvRoomGroup.add(tvStand);
+
+            const tvBezel = new THREE.Mesh(
+                new THREE.BoxGeometry(3.2, 1.88, 0.1),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.6 })
+            );
+            tvBezel.position.set(0, 1.72, -2.55);
+            tvRoomGroup.add(tvBezel);
+
+            const roomLight = new THREE.PointLight(0xfde68a, 1.2, 11);
+            roomLight.position.set(0, 2.8, 0);
+            tvRoomGroup.add(roomLight);
+
+            // Instanced Grass Blades & Broadleaf Trees for Lush Natural Park
+            const bladeGeo = new THREE.ConeGeometry(0.045, 0.42, 3);
+            bladeGeo.translate(0, 0.21, 0);
+            const dummy = new THREE.Object3D();
+            [0x3f7839, 0x548b43, 0x6a9849].forEach(col => {
+                const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 1, side: THREE.DoubleSide });
+                const blades = new THREE.InstancedMesh(bladeGeo, mat, 700);
+                let placed = 0;
+                for (let i = 0; i < 1600 && placed < 700; i++) {
+                    const a = Math.random() * Math.PI * 2;
+                    const r = 7 + Math.random() * 68;
+                    const x = Math.cos(a) * r;
+                    const z = Math.sin(a) * r;
+                    if (Math.hypot(x - state.pondCenter.x, z - state.pondCenter.z) < 16) continue;
+                    if (Math.hypot(x - state.tvRoomPos.x, z - state.tvRoomPos.z) < 5) continue;
+                    const s = 0.6 + Math.random() * 1.1;
+                    dummy.position.set(x, 0.01, z);
+                    dummy.rotation.set(0, Math.random() * Math.PI, 0);
+                    dummy.scale.set(s, s, s);
+                    dummy.updateMatrix();
+                    blades.setMatrixAt(placed++, dummy.matrix);
+                }
+                blades.count = placed;
+                blades.instanceMatrix.needsUpdate = true;
+                scene.add(blades);
+            });
+
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4b3621, roughness: 0.9 });
+            const leafMats = [0x214f32, 0x2f693b, 0x3d7c45, 0x568c4b].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.92 }));
+
+            for (let i = 0; i < 55; i++) {
+                const angle = (i / 55) * Math.PI * 2 + (i % 3) * 0.1;
+                const radius = 29 + (i * 7 % 52);
                 const tx = Math.cos(angle) * radius;
                 const tz = Math.sin(angle) * radius;
-
-                if (Math.hypot(tx - state.pondCenter.x, tz - state.pondCenter.z) < 17) continue;
-                if (Math.hypot(tx - state.benchPos.x, tz - state.benchPos.z) < 6) continue;
+                if (Math.hypot(tx - state.pondCenter.x, tz - state.pondCenter.z) < 18) continue;
+                if (Math.hypot(tx - state.tvRoomPos.x, tz - state.tvRoomPos.z) < 7) continue;
 
                 const tree = new THREE.Group();
                 tree.position.set(tx, 0, tz);
-                const scale = 0.85 + (i % 5) * 0.18;
-                tree.scale.setScalar(scale);
-
-                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 2.6, 8), trunkMat);
-                trunk.position.y = 1.3;
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.36, 3.4, 8), trunkMat);
+                trunk.position.y = 1.7;
                 trunk.castShadow = true;
                 tree.add(trunk);
 
-                if (i % 2 === 0) {
-                    for (let tier = 0; tier < 3; tier++) {
-                        const cone = new THREE.Mesh(new THREE.ConeGeometry(1.7 - tier * 0.35, 2.4, 8), pineMat);
-                        cone.position.y = 2.8 + tier * 1.35;
-                        cone.castShadow = true;
-                        tree.add(cone);
-                    }
-                } else {
-                    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.9, 1), oakMat);
-                    crown.position.y = 3.6;
+                for (let c = 0; c < 4; c++) {
+                    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.45, 1), leafMats[(i + c) % leafMats.length]);
+                    crown.position.set((Math.random() - 0.5) * 1.1, 3.5 + c * 0.45, (Math.random() - 0.5) * 1.1);
                     crown.castShadow = true;
                     tree.add(crown);
                 }
@@ -1802,347 +1850,121 @@
             const ffMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
             for (let f = 0; f < 45; f++) {
                 const ff = new THREE.Mesh(ffGeo, ffMat);
-                ff.position.set(
-                    (Math.random() - 0.5) * 75,
-                    0.8 + Math.random() * 2.8,
-                    (Math.random() - 0.5) * 75
-                );
-                ff.userData = {
-                    baseX: ff.position.x,
-                    baseY: ff.position.y,
-                    baseZ: ff.position.z,
-                    phase: Math.random() * Math.PI * 2
-                };
+                ff.position.set((Math.random() - 0.5) * 75, 0.8 + Math.random() * 2.8, (Math.random() - 0.5) * 75);
+                ff.userData = { baseX: ff.position.x, baseY: ff.position.y, baseZ: ff.position.z, phase: Math.random() * Math.PI * 2 };
                 scene.add(ff);
                 fireflies.push(ff);
             }
-
-            // --- 1. PICNIC DATE MEADOW SPOT (SE Meadow) ---
-            const picnicGroup = new THREE.Group();
-            picnicGroup.position.copy(state.picnicPos);
-            scene.add(picnicGroup);
-
-            const blanketCanvas = document.createElement('canvas');
-            blanketCanvas.width = 256;
-            blanketCanvas.height = 256;
-            const bCtx = blanketCanvas.getContext('2d');
-            for (let y = 0; y < 8; y++) {
-                for (let x = 0; x < 8; x++) {
-                    bCtx.fillStyle = (x + y) % 2 === 0 ? '#e11d48' : '#fff1f2';
-                    bCtx.fillRect(x * 32, y * 32, 32, 32);
-                }
-            }
-            const blanketTex = new THREE.CanvasTexture(blanketCanvas);
-            const blanket = new THREE.Mesh(
-                new THREE.BoxGeometry(3.2, 0.03, 3.2),
-                new THREE.MeshStandardMaterial({ map: blanketTex, roughness: 0.85 })
-            );
-            blanket.position.y = 0.025;
-            blanket.receiveShadow = true;
-            picnicGroup.add(blanket);
-
-            const basketMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.75 });
-            const basket = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.34, 0.38), basketMat);
-            basket.position.set(0, 0.2, -0.55);
-            basket.castShadow = true;
-            picnicGroup.add(basket);
-
-            const plateMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
-            [-0.25, 0.25].forEach(px => {
-                const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.03, 16), plateMat);
-                plate.position.set(px, 0.055, 0.15);
-                picnicGroup.add(plate);
-            });
-            const cake = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.14, 0.14, 0.12, 16),
-                new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.5 })
-            );
-            cake.position.set(0, 0.1, -0.08);
-            picnicGroup.add(cake);
-
-            // --- 2. BOATING PIER (East Shore of Pond) ---
-            const dockGroup = new THREE.Group();
-            dockGroup.position.copy(state.dockPos);
-            scene.add(dockGroup);
-
-            const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.14, 1.8), woodMat);
-            pierDeck.position.set(-1.2, 0.22, 0);
-            pierDeck.castShadow = true;
-            pierDeck.receiveShadow = true;
-            dockGroup.add(pierDeck);
-
-            [[-2.8, -0.75], [-2.8, 0.75], [-1.0, -0.75], [-1.0, 0.75]].forEach(([px, pz]) => {
-                const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.7, 8), woodMat);
-                piling.position.set(px, 0.25, pz);
-                dockGroup.add(piling);
-            });
-
-            // --- 3. PHOTO MODE FLORAL HEART ARCHWAY (North Loop) ---
-            const archGroup = new THREE.Group();
-            archGroup.position.copy(state.photoArchPos);
-            scene.add(archGroup);
-
-            const archMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.5 });
-            const archRing = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.11, 12, 32, Math.PI), archMat);
-            archRing.position.y = 1.65;
-            archRing.castShadow = true;
-            archGroup.add(archRing);
-
-            [-1.65, 1.65].forEach(ax => {
-                const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.65, 12), archMat);
-                pillar.position.set(ax, 0.825, 0);
-                pillar.castShadow = true;
-                archGroup.add(pillar);
-            });
-
-            const roseBlossomMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x881337, emissiveIntensity: 0.2 });
-            for (let f = 0; f <= 16; f++) {
-                const ang = (f / 16) * Math.PI;
-                const blossom = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 1), roseBlossomMat);
-                blossom.position.set(Math.cos(ang) * 1.65, 1.65 + Math.sin(ang) * 1.65, 0.08);
-                archGroup.add(blossom);
-            }
-
-            // --- 4. LANTERN NIGHT GROVE TERRACE (East Meadow) ---
-            const groveGroup = new THREE.Group();
-            groveGroup.position.copy(state.lanternGrovePos);
-            scene.add(groveGroup);
-
-            const stonePad = new THREE.Mesh(
-                new THREE.CylinderGeometry(2.6, 2.8, 0.12, 24),
-                new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 })
-            );
-            stonePad.position.y = 0.06;
-            stonePad.receiveShadow = true;
-            groveGroup.add(stonePad);
-
-            const lanternPedestal = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.28, 0.36, 1.05, 12),
-                new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 })
-            );
-            lanternPedestal.position.set(0, 0.58, -1.6);
-            groveGroup.add(lanternPedestal);
-
-            const sampleLantern = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.26, 0.20, 0.45, 12),
-                new THREE.MeshBasicMaterial({ color: 0xfb923c })
-            );
-            sampleLantern.position.set(0, 1.38, -1.6);
-            groveGroup.add(sampleLantern);
-
-            // --- 5. GIFT KIOSK CART (SW Meadow) ---
-            const giftGroup = new THREE.Group();
-            giftGroup.position.copy(state.giftCartPos);
-            giftGroup.rotation.y = Math.PI * 0.25;
-            scene.add(giftGroup);
-
-            const cartBase = new THREE.Mesh(
-                new THREE.BoxGeometry(2.2, 0.95, 1.1),
-                new THREE.MeshStandardMaterial({ color: 0x9f1239, roughness: 0.6 })
-            );
-            cartBase.position.y = 0.48;
-            cartBase.castShadow = true;
-            giftGroup.add(cartBase);
-
-            const cartTop = new THREE.Mesh(
-                new THREE.ConeGeometry(1.75, 0.75, 4),
-                new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 })
-            );
-            cartTop.position.y = 2.35;
-            cartTop.rotation.y = Math.PI / 4;
-            giftGroup.add(cartTop);
-
-            [[-0.95, -0.45], [0.95, -0.45], [-0.95, 0.45], [0.95, 0.45]].forEach(([gx, gz]) => {
-                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.05, 8), woodMat);
-                post.position.set(gx, 1.02, gz);
-                giftGroup.add(post);
-            });
-
-            [[-0.5, 0xef4444], [0, 0xf59e0b], [0.5, 0xec4899]].forEach(([bx, col]) => {
-                const gBox = new THREE.Mesh(
-                    new THREE.BoxGeometry(0.28, 0.24, 0.28),
-                    new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 })
-                );
-                gBox.position.set(bx, 1.08, 0);
-                giftGroup.add(gBox);
-            });
-
-            // --- 6. COZY TV & SOFA LOUNGE PAVILION (NE Park) ---
-            const tvRoomGroup = new THREE.Group();
-            tvRoomGroup.position.copy(state.tvRoomPos);
-            scene.add(tvRoomGroup);
-
-            const floorWoodMat = new THREE.MeshStandardMaterial({ color: 0x4a2e1b, roughness: 0.65 });
-            const wallMat = new THREE.MeshStandardMaterial({ color: 0x262329, roughness: 0.8 });
-            const rugMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.9 });
-            const sofaMat = new THREE.MeshStandardMaterial({ color: 0x3b2f4a, roughness: 0.75 });
-            const cushionMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.7 });
-
-            // Wooden Floor Platform & Rug
-            const roomFloor = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.14, 5.8), floorWoodMat);
-            roomFloor.position.y = 0.07;
-            roomFloor.receiveShadow = true;
-            tvRoomGroup.add(roomFloor);
-
-            const rug = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.03, 3.2), rugMat);
-            rug.position.set(0, 0.155, 0.2);
-            rug.receiveShadow = true;
-            tvRoomGroup.add(rug);
-
-            // Back & Side Cozy Lounge Walls + Open Beam Roof
-            const backWall = new THREE.Mesh(new THREE.BoxGeometry(6.4, 3.1, 0.18), wallMat);
-            backWall.position.set(0, 1.62, -2.8);
-            backWall.castShadow = true;
-            backWall.receiveShadow = true;
-            tvRoomGroup.add(backWall);
-
-            [-3.1, 3.1].forEach(wx => {
-                const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.1, 5.8), wallMat);
-                sideWall.position.set(wx, 1.62, 0);
-                sideWall.castShadow = true;
-                tvRoomGroup.add(sideWall);
-            });
-
-            const roofSlab = new THREE.Mesh(new THREE.BoxGeometry(6.7, 0.18, 6.1), floorWoodMat);
-            roofSlab.position.set(0, 3.22, 0);
-            roofSlab.castShadow = true;
-            tvRoomGroup.add(roofSlab);
-
-            // Warm Ceiling Pendant Light inside TV Room
-            const roomLampBulb = new THREE.Mesh(
-                new THREE.SphereGeometry(0.18, 12, 12),
-                new THREE.MeshBasicMaterial({ color: 0xfde68a })
-            );
-            roomLampBulb.position.set(0, 2.85, 0);
-            tvRoomGroup.add(roomLampBulb);
-
-            const roomLight = new THREE.PointLight(0xffedd5, 1.4, 11);
-            roomLight.position.set(0, 2.75, 0);
-            tvRoomGroup.add(roomLight);
-
-            // Plush Sofa Facing the TV (at z = +1.35 facing -Z toward TV at z = -2.55)
-            const sofaGroup = new THREE.Group();
-            sofaGroup.position.set(0, 0.14, 1.35);
-            sofaGroup.rotation.y = Math.PI;
-            tvRoomGroup.add(sofaGroup);
-
-            const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.44, 0.92), sofaMat);
-            sofaBase.position.y = 0.22;
-            sofaBase.castShadow = true;
-            sofaGroup.add(sofaBase);
-
-            const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.65, 0.24), sofaMat);
-            sofaBack.position.set(0, 0.68, -0.34);
-            sofaBack.castShadow = true;
-            sofaGroup.add(sofaBack);
-
-            [-1.15, 1.15].forEach(ax => {
-                const armRest = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.58, 0.92), sofaMat);
-                armRest.position.set(ax, 0.34, 0);
-                armRest.castShadow = true;
-                sofaGroup.add(armRest);
-            });
-
-            [-0.82, 0.82].forEach(cx => {
-                const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.30, 0.14), cushionMat);
-                pillow.position.set(cx, 0.56, -0.15);
-                pillow.rotation.z = cx > 0 ? -0.18 : 0.18;
-                sofaGroup.add(pillow);
-            });
-
-            // Coffee Table with Popcorn Bowl
-            const coffeeTable = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.36, 0.65), floorWoodMat);
-            coffeeTable.position.set(0, 0.32, -0.25);
-            coffeeTable.castShadow = true;
-            tvRoomGroup.add(coffeeTable);
-
-            const popcornBowl = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.18, 0.11, 0.14, 16),
-                new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.4 })
-            );
-            popcornBowl.position.set(0, 0.57, -0.25);
-            tvRoomGroup.add(popcornBowl);
-
-            // Media Console & Large Widescreen Smart TV
-            const tvStand = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.52, 0.55), floorWoodMat);
-            tvStand.position.set(0, 0.40, -2.42);
-            tvStand.castShadow = true;
-            tvRoomGroup.add(tvStand);
-
-            const tvBezel = new THREE.Mesh(
-                new THREE.BoxGeometry(3.2, 1.85, 0.10),
-                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.6 })
-            );
-            tvBezel.position.set(0, 1.72, -2.55);
-            tvRoomGroup.add(tvBezel);
         }
 
-        // --- SMART TV DYNAMIC SCREEN TEXTURE & HTML5 VIDEO ELEMENT ---
+        // Build Park First so TV Screen & Characters Place Cleanly
+        buildParkEnvironment();
+
+        // --- SMART TV DYNAMIC SCREEN TEXTURE & HTML5 VIDEO PLAYLIST ---
         const tvVideoEl = document.createElement('video');
         tvVideoEl.crossOrigin = 'anonymous';
-        tvVideoEl.loop = true;
+        tvVideoEl.loop = false;
         tvVideoEl.playsInline = true;
         tvVideoEl.muted = false;
-
-        const tvIdleCanvas = document.createElement('canvas');
-        tvIdleCanvas.width = 1024;
-        tvIdleCanvas.height = 576;
-        const tvIdleCtx = tvIdleCanvas.getContext('2d');
-
-        function drawTvIdleScreen(t = 0) {
-            const grad = tvIdleCtx.createLinearGradient(0, 0, 1024, 576);
-            grad.addColorStop(0, '#1e1b4b');
-            grad.addColorStop(0.5, '#6b1d4a');
-            grad.addColorStop(1, '#831843');
-            tvIdleCtx.fillStyle = grad;
-            tvIdleCtx.fillRect(0, 0, 1024, 576);
-
-            for (let i = 0; i < 10; i++) {
-                const hx = ((i * 113 + t * 28) % 960) + 32;
-                const hy = 540 - ((t * 45 + i * 67) % 500);
-                tvIdleCtx.fillStyle = 'rgba(253, 164, 175, 0.22)';
-                tvIdleCtx.font = '32px Poppins, sans-serif';
-                tvIdleCtx.fillText('❤', hx, hy);
-            }
-
-            const notes = SURPRISE_TV_MEDIA.loveNotes;
-            const noteIdx = Math.floor(t / 4.5) % notes.length;
-            const activeNote = notes[noteIdx];
-
-            tvIdleCtx.fillStyle = '#fde68a';
-            tvIdleCtx.font = 'bold 46px Poppins, sans-serif';
-            tvIdleCtx.textAlign = 'center';
-            tvIdleCtx.fillText(activeNote.title, 512, 248);
-
-            tvIdleCtx.fillStyle = '#f8fafc';
-            tvIdleCtx.font = '26px Poppins, sans-serif';
-            tvIdleCtx.fillText(activeNote.subtitle, 512, 315);
-
-            tvIdleCtx.fillStyle = '#fda4af';
-            tvIdleCtx.font = '20px Poppins, sans-serif';
-            tvIdleCtx.fillText('✨ Special Surprise Screening for Aarti & Alok ✨', 512, 385);
-        }
-        drawTvIdleScreen(0);
-
-        const tvIdleTexture = new THREE.CanvasTexture(tvIdleCanvas);
-        tvIdleTexture.encoding = THREE.sRGBEncoding;
 
         const tvVideoTexture = new THREE.VideoTexture(tvVideoEl);
         tvVideoTexture.minFilter = THREE.LinearFilter;
         tvVideoTexture.magFilter = THREE.LinearFilter;
         tvVideoTexture.encoding = THREE.sRGBEncoding;
 
+        const tvIdleCanvas = document.createElement('canvas');
+        tvIdleCanvas.width = 640;
+        tvIdleCanvas.height = 360;
+        const tvIdleCtx = tvIdleCanvas.getContext('2d');
+        const tvIdleTexture = new THREE.CanvasTexture(tvIdleCanvas);
+        tvIdleTexture.encoding = THREE.sRGBEncoding;
+
+        function updateTvIdleScreen(timeSec) {
+            const notes = SURPRISE_TV_MEDIA.loveNotes || [];
+            const noteIdx = notes.length ? Math.floor(timeSec / 4) % notes.length : 0;
+            const currentNote = notes[noteIdx] || { title: '💖 Aarti & Alok 💖', subtitle: 'Our Special Memory Screen ✨' };
+
+            const grad = tvIdleCtx.createLinearGradient(0, 0, 640, 360);
+            grad.addColorStop(0, '#1e1b4b');
+            grad.addColorStop(0.5, '#4c0519');
+            grad.addColorStop(1, '#064e3b');
+            tvIdleCtx.fillStyle = grad;
+            tvIdleCtx.fillRect(0, 0, 640, 360);
+
+            tvIdleCtx.strokeStyle = 'rgba(253, 224, 71, 0.55)';
+            tvIdleCtx.lineWidth = 6;
+            tvIdleCtx.strokeRect(18, 18, 604, 324);
+
+            tvIdleCtx.fillStyle = '#fde68a';
+            tvIdleCtx.font = 'bold 28px Poppins, sans-serif';
+            tvIdleCtx.textAlign = 'center';
+            tvIdleCtx.fillText(currentNote.title, 320, 155);
+
+            tvIdleCtx.fillStyle = '#fecdd3';
+            tvIdleCtx.font = '18px Poppins, sans-serif';
+            tvIdleCtx.fillText(currentNote.subtitle, 320, 200);
+
+            tvIdleCtx.fillStyle = '#a7f3d0';
+            tvIdleCtx.font = '14px Poppins, sans-serif';
+            tvIdleCtx.fillText('Tap "📁 Load My Video / Photos" above or add our_video.mp4', 320, 260);
+            tvIdleTexture.needsUpdate = true;
+        }
+        updateTvIdleScreen(0);
+
         const tvScreenMat = new THREE.MeshBasicMaterial({ map: tvIdleTexture });
         const tvScreenMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.04, 1.71), tvScreenMat);
         tvScreenMesh.position.set(state.tvRoomPos.x, state.tvRoomPos.y + 1.72, state.tvRoomPos.z - 2.49);
         scene.add(tvScreenMesh);
 
+        function playTvVideoAtIndex(idx) {
+            if (!state.tvVideos.length) return;
+            state.tvVideoIndex = ((idx % state.tvVideos.length) + state.tvVideos.length) % state.tvVideos.length;
+            tvVideoEl.src = state.tvVideos[state.tvVideoIndex];
+            tvVideoEl.loop = state.tvVideos.length === 1;
+            tvScreenMat.map = tvVideoTexture;
+            tvScreenMat.needsUpdate = true;
+
+            if (state.tvVideos.length > 1) {
+                const nextBtn = document.getElementById('btn-tv-next');
+                nextBtn.textContent = `⏭️ Next Video (${state.tvVideoIndex + 1}/${state.tvVideos.length})`;
+                nextBtn.classList.remove('hidden');
+            } else {
+                document.getElementById('btn-tv-next').classList.add('hidden');
+            }
+
+            if (state.activeActivity === 'tvroom') {
+                tvVideoEl.play().catch(() => {
+                    tvVideoEl.muted = true;
+                    document.getElementById('btn-tv-mute').textContent = '🔇 Muted (Tap)';
+                    tvVideoEl.play();
+                });
+            }
+        }
+
+        tvVideoEl.addEventListener('ended', () => {
+            if (state.tvMediaMode === 'video' && state.tvVideos.length > 1) {
+                playTvVideoAtIndex(state.tvVideoIndex + 1);
+                showToast(`🎬 Playing Video ${state.tvVideoIndex + 1} of ${state.tvVideos.length} 💕`);
+            }
+        });
+
         function initSurpriseTvMedia() {
-            if (SURPRISE_TV_MEDIA.videoUrl) {
+            const urls = (SURPRISE_TV_MEDIA.videoUrls || []).filter(Boolean);
+            if (urls.length > 0) {
                 state.tvMediaMode = 'video';
-                tvVideoEl.src = SURPRISE_TV_MEDIA.videoUrl;
-                tvScreenMat.map = tvVideoTexture;
-                tvScreenMat.needsUpdate = true;
+                state.tvVideos = [...urls];
+                tvVideoEl.onerror = () => {
+                    state.tvVideos.splice(state.tvVideoIndex, 1);
+                    if (state.tvVideos.length > 0) {
+                        playTvVideoAtIndex(state.tvVideoIndex);
+                    } else {
+                        state.tvMediaMode = 'idle';
+                        document.getElementById('btn-tv-next').classList.add('hidden');
+                        tvScreenMat.map = tvIdleTexture;
+                        tvScreenMat.needsUpdate = true;
+                    }
+                };
+                playTvVideoAtIndex(0);
             } else if (SURPRISE_TV_MEDIA.photoUrls && SURPRISE_TV_MEDIA.photoUrls.length > 0) {
                 state.tvMediaMode = 'photos';
                 state.tvPhotos = SURPRISE_TV_MEDIA.photoUrls.map(url => {
@@ -2153,17 +1975,16 @@
                 tvScreenMat.map = state.tvPhotos[0];
                 tvScreenMat.needsUpdate = true;
                 if (state.tvPhotos.length > 1) {
-                    document.getElementById('btn-tv-next').classList.remove('hidden');
+                    const nextBtn = document.getElementById('btn-tv-next');
+                    nextBtn.textContent = '⏭️ Next Photo';
+                    nextBtn.classList.remove('hidden');
                 }
             }
         }
         initSurpriseTvMedia();
 
-        // --- INSTANTIATE PARK, CHARACTERS, VEHICLES & ROWBOAT ---
-        buildParkEnvironment();
-
+        // --- INSTANTIATE CHARACTERS & VEHICLES ---
         const aarti = createAartiCharacter();
-        attachAartiRemainingParts(aarti);
         scene.add(aarti.root);
 
         const alok = createAlokCharacter();
@@ -2177,90 +1998,6 @@
         const cycle = createBicycle();
         cycle.root.visible = false;
         scene.add(cycle.root);
-
-        // Rowboat at Lakeside Dock
-        const boatGroup = new THREE.Group();
-        boatGroup.position.copy(state.boatPos);
-        boatGroup.rotation.y = state.boatHeading;
-        scene.add(boatGroup);
-
-        const hullMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.65, side: THREE.DoubleSide });
-        const trimBoatMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 });
-        const boatHull = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.48, 2.7, 16, 1, false, 0, Math.PI), hullMat);
-        boatHull.rotation.z = Math.PI / 2;
-        boatHull.rotation.y = Math.PI / 2;
-        boatHull.scale.set(0.85, 0.55, 1.0);
-        boatHull.position.y = 0.28;
-        boatHull.castShadow = true;
-        boatGroup.add(boatHull);
-
-        const boatRim = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.055, 8, 24), trimBoatMat);
-        boatRim.rotation.x = Math.PI / 2;
-        boatRim.scale.set(0.62, 1.15, 1);
-        boatRim.position.y = 0.30;
-        boatGroup.add(boatRim);
-
-        [-0.42, 0.42].forEach(sz => {
-            const thwart = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.06, 0.28), trimBoatMat);
-            thwart.position.set(0, 0.24, sz);
-            boatGroup.add(thwart);
-        });
-
-        const leftOar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 1.6, 8), trimBoatMat);
-        leftOar.position.set(-0.75, 0.34, 0);
-        leftOar.rotation.z = 0.45;
-        boatGroup.add(leftOar);
-
-        const rightOar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 1.6, 8), trimBoatMat);
-        rightOar.position.set(0.75, 0.34, 0);
-        rightOar.rotation.z = -0.45;
-        boatGroup.add(rightOar);
-
-        // --- SKY LANTERNS & FLOATING HEARTS ---
-        const skyLanterns = [];
-        const skyLanternGeo = new THREE.CylinderGeometry(0.24, 0.16, 0.44, 12);
-        const skyLanternMat = new THREE.MeshBasicMaterial({ color: 0xfb923c });
-
-        const floatingHearts = [];
-        const heartGeo = new THREE.OctahedronGeometry(0.09, 0);
-        const heartMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
-
-        function spawnFloatingHearts(originPos, count = 6) {
-            for (let i = 0; i < count; i++) {
-                const h = new THREE.Mesh(heartGeo, heartMat);
-                h.position.set(
-                    originPos.x + (Math.random() - 0.5) * 1.1,
-                    originPos.y + 1.4 + Math.random() * 0.6,
-                    originPos.z + (Math.random() - 0.5) * 1.1
-                );
-                h.userData = {
-                    vy: 0.7 + Math.random() * 0.6,
-                    vx: (Math.random() - 0.5) * 0.4,
-                    vz: (Math.random() - 0.5) * 0.4,
-                    life: 2.2 + Math.random() * 0.8
-                };
-                scene.add(h);
-                floatingHearts.push(h);
-            }
-        }
-
-        function releaseSkyLanterns(count = 14) {
-            for (let i = 0; i < count; i++) {
-                const sl = new THREE.Mesh(skyLanternGeo, skyLanternMat);
-                sl.position.set(
-                    state.lanternGrovePos.x + (Math.random() - 0.5) * 6,
-                    1.2 + Math.random() * 1.5,
-                    state.lanternGrovePos.z + (Math.random() - 0.5) * 6
-                );
-                sl.userData = {
-                    vy: 0.9 + Math.random() * 0.7,
-                    drift: Math.random() * Math.PI * 2,
-                    life: 16
-                };
-                scene.add(sl);
-                skyLanterns.push(sl);
-            }
-        }
 
         // --- TOAST & VIBES HELPERS ---
         function showToast(text, bgClass = 'bg-emerald-950/90 border-emerald-400/40 text-emerald-100') {
@@ -2277,7 +2014,7 @@
             document.getElementById('bond-score').textContent = `✨ Vibes: ${state.bondVibes}%`;
         }
 
-        // --- GAMEPLAY, LOCATION & ACTIVITY HANDLERS ---
+        // --- CORE GAMEPLAY & ACTIVITY HANDLERS ---
         function startGame() {
             state.started = true;
             document.getElementById('welcome-modal').classList.add('hidden');
@@ -2285,260 +2022,12 @@
             showToast("Aarti: Let's explore the park together, Alok! 🌲✨");
         }
 
-        function exitCurrentActivity() {
-            if (!state.activeActivity) return;
-            if (state.activeActivity === 'boating') {
-                state.pos.set(state.dockPos.x + 1.2, 0, state.dockPos.z);
-                state.alokPos.set(state.dockPos.x + 1.2, 0, state.dockPos.z + 0.85);
-            } else if (state.activeActivity === 'picnic') {
-                state.pos.set(state.picnicPos.x, 0, state.picnicPos.z + 2.1);
-                state.alokPos.set(state.picnicPos.x + 0.8, 0, state.picnicPos.z + 2.1);
-            } else if (state.activeActivity === 'photo') {
-                exitPhotoMode();
-            } else if (state.activeActivity === 'tvroom') {
-                document.getElementById('tv-controls').classList.add('hidden');
-                if (!tvVideoEl.paused) tvVideoEl.pause();
-                state.pos.set(state.tvRoomPos.x, 0, state.tvRoomPos.z + 3.4);
-                state.alokPos.set(state.tvRoomPos.x + 0.8, 0, state.tvRoomPos.z + 3.4);
-            }
-            state.activeActivity = null;
-            document.getElementById('status-badge').textContent = 'Walking in Park';
-        }
-
-        function goToSpot(spot) {
-            if (state.sittingOnBench) {
-                state.sittingOnBench = false;
-                document.getElementById('bench-btn-text').textContent = 'Bench';
-            }
-            if (state.activeActivity) exitCurrentActivity();
-
-            if (spot === 'picnic') {
-                if (state.travelMode !== 'walk') setTravelMode('walk');
-                state.pos.set(state.picnicPos.x - 0.65, 0, state.picnicPos.z);
-                state.alokPos.set(state.picnicPos.x + 0.65, 0, state.picnicPos.z);
-                state.activeActivity = 'picnic';
-                document.getElementById('status-badge').textContent = '🧺 Picnic Date';
-                playSound('hug');
-                updateVibes(14);
-                spawnFloatingHearts(state.picnicPos, 8);
-                showToast("🧺 Picnic Date! Sharing cake & tea in the meadow 💕");
-            } else if (spot === 'boating') {
-                if (state.travelMode !== 'walk') setTravelMode('walk');
-                state.activeActivity = 'boating';
-                state.boatPos.set(-18.5, 0.08, -24);
-                state.boatHeading = -Math.PI / 2;
-                state.pos.copy(state.boatPos);
-                document.getElementById('status-badge').textContent = '🚣 Boating on Lake';
-                playSound('seat');
-                updateVibes(14);
-                spawnFloatingHearts(state.boatPos, 6);
-                showToast("🚣 Boating Together! Use joystick / WASD to row across the lake!");
-            } else if (spot === 'photo') {
-                if (state.travelMode !== 'walk') setTravelMode('walk');
-                state.pos.set(state.photoArchPos.x - 0.42, 0, state.photoArchPos.z);
-                state.heading = 0;
-                state.alokPos.set(state.photoArchPos.x + 0.42, 0, state.photoArchPos.z);
-                state.alokHeading = 0;
-                enterPhotoMode();
-            } else if (spot === 'lantern') {
-                if (state.travelMode !== 'walk') setTravelMode('walk');
-                state.pos.set(state.lanternGrovePos.x - 0.6, 0, state.lanternGrovePos.z + 0.5);
-                state.alokPos.set(state.lanternGrovePos.x + 0.6, 0, state.lanternGrovePos.z + 0.5);
-                triggerLanternNight();
-            } else if (spot === 'gift') {
-                if (state.travelMode !== 'walk') setTravelMode('walk');
-                state.pos.set(state.giftCartPos.x + 1.4, 0, state.giftCartPos.z + 1.2);
-                state.alokPos.set(state.giftCartPos.x + 2.1, 0, state.giftCartPos.z + 0.6);
-                openGiftModal();
-            } else if (spot === 'tvroom') {
-                if (state.travelMode !== 'walk') setTravelMode('walk');
-                state.activeActivity = 'tvroom';
-                state.pos.set(state.tvRoomPos.x - 0.45, 0, state.tvRoomPos.z + 1.35);
-                state.alokPos.set(state.tvRoomPos.x + 0.45, 0, state.tvRoomPos.z + 1.35);
-                document.getElementById('status-badge').textContent = '📺 Surprise Cinema';
-                document.getElementById('tv-controls').classList.remove('hidden');
-
-                // Auto-play pre-loaded surprise video with audio or romantic chime
-                if (state.tvMediaMode === 'video' && tvVideoEl.src) {
-                    tvVideoEl.muted = false;
-                    tvVideoEl.play().catch(() => {
-                        tvVideoEl.muted = true;
-                        document.getElementById('btn-tv-mute').textContent = '🔇 Muted (Tap)';
-                        tvVideoEl.play();
-                    });
-                } else {
-                    playSound('hug');
-                }
-
-                updateVibes(20);
-                spawnFloatingHearts(state.tvRoomPos.clone().add(new THREE.Vector3(0, 0.5, 1.35)), 12);
-                showToast("🎁 Surprise Screening for BBU! Enjoy the show together 💕");
-            }
-        }
-
-        function handleTvMediaUpload(event) {
-            const files = Array.from(event.target.files || []);
-            if (!files.length) return;
-
-            const videoFile = files.find(f => f.type.startsWith('video/'));
-            const imageFiles = files.filter(f => f.type.startsWith('image/'));
-
-            if (videoFile) {
-                state.tvMediaMode = 'video';
-                document.getElementById('btn-tv-next').classList.add('hidden');
-                const url = URL.createObjectURL(videoFile);
-                tvVideoEl.src = url;
-                tvVideoEl.muted = false;
-                document.getElementById('btn-tv-mute').textContent = '🔊 Sound On';
-                tvScreenMat.map = tvVideoTexture;
-                tvScreenMat.needsUpdate = true;
-                tvVideoEl.play().catch(() => {
-                    tvVideoEl.muted = true;
-                    document.getElementById('btn-tv-mute').textContent = '🔇 Muted';
-                    tvVideoEl.play();
-                });
-                showToast(`🎬 Now Playing: ${videoFile.name} 💕`);
-            } else if (imageFiles.length > 0) {
-                if (!tvVideoEl.paused) tvVideoEl.pause();
-                state.tvMediaMode = 'photos';
-                state.tvPhotoIndex = 0;
-                state.tvSlideTimer = 0;
-                state.tvPhotos = imageFiles.map(imgFile => {
-                    const url = URL.createObjectURL(imgFile);
-                    const tex = new THREE.TextureLoader().load(url);
-                    tex.encoding = THREE.sRGBEncoding;
-                    return tex;
-                });
-                tvScreenMat.map = state.tvPhotos[0];
-                tvScreenMat.needsUpdate = true;
-                if (state.tvPhotos.length > 1) {
-                    document.getElementById('btn-tv-next').classList.remove('hidden');
-                } else {
-                    document.getElementById('btn-tv-next').classList.add('hidden');
-                }
-                showToast(`🖼️ Loaded ${state.tvPhotos.length} memory photo(s) onto TV! 💕`);
-            }
-            event.target.value = '';
-        }
-
-        function toggleTvPlayPause() {
-            if (state.tvMediaMode !== 'video' || !tvVideoEl.src) {
-                showToast("Load a video file first to Play/Pause! 🎬");
-                return;
-            }
-            if (tvVideoEl.paused) {
-                tvVideoEl.play();
-                showToast("▶️ Playing video");
-            } else {
-                tvVideoEl.pause();
-                showToast("⏸️ Video paused");
-            }
-        }
-
-        function toggleTvMute() {
-            tvVideoEl.muted = !tvVideoEl.muted;
-            document.getElementById('btn-tv-mute').textContent = tvVideoEl.muted ? '🔇 Muted' : '🔊 Sound On';
-        }
-
-        function nextTvSlide() {
-            if (state.tvMediaMode !== 'photos' || state.tvPhotos.length === 0) return;
-            state.tvPhotoIndex = (state.tvPhotoIndex + 1) % state.tvPhotos.length;
-            tvScreenMat.map = state.tvPhotos[state.tvPhotoIndex];
-            tvScreenMat.needsUpdate = true;
-        }
-
-        function triggerNearbyActivity() {
-            if (!state.nearbySpot) return;
-            if (state.nearbySpot === 'tvroom') {
-                goToSpot('tvroom');
-            } else {
-                goToSpot(state.nearbySpot);
-            }
-        }
-
-        function enterPhotoMode() {
-            state.activeActivity = 'photo';
-            state.photoPoseIndex = 0;
-            document.getElementById('top-hud').classList.add('hidden');
-            document.getElementById('bottom-hud').classList.add('hidden');
-            document.getElementById('photo-overlay').classList.remove('hidden');
-            playSound('shutter');
-            showToast("📸 Strike a pose under the floral arch!");
-        }
-
-        function exitPhotoMode() {
-            if (state.activeActivity === 'photo') state.activeActivity = null;
-            document.getElementById('photo-overlay').classList.add('hidden');
-            document.getElementById('top-hud').classList.remove('hidden');
-            document.getElementById('bottom-hud').classList.remove('hidden');
-        }
-
-        function cyclePhotoPose() {
-            state.photoPoseIndex = (state.photoPoseIndex + 1) % 3;
-            playSound('call');
-            const poseNames = ['Sweet Side-by-Side 💕', 'Romantic Embrace 🤗', 'Peace & Heart Sign ✌️'];
-            showToast(`Pose: ${poseNames[state.photoPoseIndex]}`);
-        }
-
-        function capturePhoto() {
-            playSound('shutter');
-            spawnFloatingHearts(aarti.root.position, 10);
-            updateVibes(10);
-            try {
-                renderer.render(scene, camera);
-                const link = document.createElement('a');
-                link.download = 'Aarti_Alok_Park_Memory.png';
-                link.href = renderer.domElement.toDataURL('image/png');
-                link.click();
-                showToast("📷 Snapshot saved to your device! 💕");
-            } catch (e) {
-                showToast("📷 Memory captured! 💕");
-            }
-        }
-
-        function triggerLanternNight() {
-            if (!state.isDeepNight) {
-                toggleLighting();
-            }
-            playSound('hug');
-            releaseSkyLanterns(16);
-            updateVibes(18);
-            showToast("🏮 Wishes sent into the starry sky! ✨");
-        }
-
-        function openGiftModal() {
-            document.getElementById('gift-modal').classList.remove('hidden');
-        }
-
-        function closeGiftModal() {
-            document.getElementById('gift-modal').classList.add('hidden');
-        }
-
-        function giveGift(giftType) {
-            closeGiftModal();
-            state.heldGiftType = giftType;
-            state.heldGiftTimer = 18;
-            alok.heldRose.visible = giftType === 'rose';
-            alok.heldTeddy.visible = giftType === 'teddy';
-            alok.heldChoco.visible = giftType === 'choco';
-
-            playSound('hug');
-            spawnFloatingHearts(alok.root.position, 10);
-            updateVibes(16);
-            const msgs = {
-                rose: "🌹 Aarti gifted a Red Rose! Alok: You're prettier than any rose, BBU! 💕",
-                teddy: "🧸 Aarti gifted a Cute Teddy! Alok: I'll keep it forever! 🥰",
-                choco: "🍫 Aarti gifted Chocolates! Alok: Sweetest surprise ever! 😋"
-            };
-            showToast(msgs[giftType]);
-        }
-
         function setTravelMode(mode) {
+            if (state.activeActivity) exitCurrentActivity();
             if (state.sittingOnBench) {
                 state.sittingOnBench = false;
                 document.getElementById('bench-btn-text').textContent = 'Bench';
             }
-            if (state.activeActivity) exitCurrentActivity();
 
             const prevMode = state.travelMode;
             state.travelMode = mode;
@@ -2629,7 +2118,7 @@
                 state.alokHoldHands = !state.alokHoldHands;
                 document.getElementById('pillion-label').textContent = state.alokHoldHands ? 'Hand-Holding Walk' : 'Follow Behind';
                 playSound('call');
-                showToast(state.alokHoldHands ? "Alok: Holding your hand as we walk! 🤝💕" : "Alok: Walking right behind you, BBU!");
+                showToast(state.alokHoldHands ? "Holding hands on our park walk! 🤝💕" : "Alok: Walking right behind you, BBU!");
             } else {
                 state.alokSeated = !state.alokSeated;
                 playSound('seat');
@@ -2658,24 +2147,27 @@
                 const label = document.getElementById('solo-label');
                 if (label) label.textContent = 'Explore Together';
                 state.alokPos.lerp(state.pos, 0.45);
-                showToast("Aarti: Hey Alok, come hold my hand! 🗣️💕");
+                showToast("Aarti: Hey Alok, come here! 🗣️");
             }
         }
 
         function triggerInteraction(type) {
+            if (state.activeActivity && state.activeActivity !== 'photo') {
+                exitCurrentActivity();
+            }
             if (state.sittingOnBench && (type === 'slap' || type === 'punch' || type === 'kick')) {
                 state.sittingOnBench = false;
                 document.getElementById('bench-btn-text').textContent = 'Bench';
             }
 
-            if (state.travelMode === 'walk' && !state.sittingOnBench && !state.activeActivity) {
+            if (state.travelMode === 'walk' && !state.sittingOnBench) {
                 const forward = new THREE.Vector3(Math.sin(state.heading), 0, Math.cos(state.heading));
                 state.alokPos.copy(state.pos).addScaledVector(forward, 1.05);
                 state.alokHeading = state.heading + Math.PI;
             }
 
             state.aartiAction = type;
-            state.aartiActionTimer = 0.75;
+            state.aartiActionTimer = 0.65;
             playSound(type);
 
             const knockDir = new THREE.Vector3(Math.sin(state.heading), 0, Math.cos(state.heading));
@@ -2683,26 +2175,25 @@
             if (type === 'slap') {
                 state.alokHitTimer = 1.4;
                 state.alokHitType = 'slap';
-                state.alokKnockbackVel.copy(knockDir).multiplyScalar(3.5);
+                state.alokKnockVel.copy(knockDir).multiplyScalar(3.5);
                 state.shakeIntensity = 0.16;
                 updateVibes(-3);
                 showToast("👋 SLAP! Alok: Ow! What did I do, BBU?! 😵‍💫", "bg-rose-950/90 border-rose-400/40 text-rose-100");
             } else if (type === 'punch') {
                 state.alokHitTimer = 1.6;
                 state.alokHitType = 'punch';
-                state.alokKnockbackVel.copy(knockDir).multiplyScalar(7.5);
-                state.alokKnockbackVert = 2.4;
+                state.alokKnockVel.copy(knockDir).multiplyScalar(6.5);
                 state.shakeIntensity = 0.24;
                 updateVibes(-5);
                 showToast("👊 POW! Alok: Arrey, strong punch! 💫", "bg-amber-950/90 border-amber-400/40 text-amber-100");
             } else if (type === 'kick') {
-                state.alokHitTimer = 1.9;
+                state.alokHitTimer = 1.8;
                 state.alokHitType = 'kick';
-                state.alokKnockbackVel.copy(knockDir).multiplyScalar(13.5);
-                state.alokKnockbackVert = 4.6;
-                state.shakeIntensity = 0.26;
+                state.alokKnockVel.copy(knockDir).multiplyScalar(11.5);
+                state.alokKnockHeight = 2.8;
+                state.shakeIntensity = 0.25;
                 updateVibes(-4);
-                showToast("🦵 SUPER KICK! Alok went flying across the park! 😂", "bg-orange-950/90 border-orange-400/40 text-orange-100");
+                showToast("🦵 KICK! Alok went flying across the meadow! 😂", "bg-orange-950/90 border-orange-400/40 text-orange-100");
             } else if (type === 'hug') {
                 state.alokHitTimer = 0;
                 updateVibes(12);
@@ -2710,13 +2201,12 @@
                 showToast("🤗 Warm Hug! Alok: Best feeling ever 💕", "bg-emerald-950/90 border-emerald-400/40 text-emerald-100");
             } else if (type === 'kiss') {
                 state.alokHitTimer = 0;
-                updateVibes(18);
+                updateVibes(16);
                 spawnFloatingHearts(state.pos, 12);
-                showToast("😘 Sweet Kiss! Alok: My heart just skipped a beat! ❤️", "bg-pink-950/90 border-pink-400/40 text-pink-100");
+                showToast("😘 Sweet Kiss! Alok blushes ❤️✨", "bg-pink-950/90 border-pink-400/40 text-pink-100");
             } else if (type === 'treat') {
                 state.alokHitTimer = 0;
                 updateVibes(15);
-                spawnFloatingHearts(state.pos, 6);
                 showToast("🥟 Hot Steamed Momos! Alok: Extra spicy chutney please! 😋", "bg-teal-950/90 border-teal-400/40 text-teal-100");
             }
         }
@@ -2760,6 +2250,269 @@
             }
         }
 
+        // --- DEDICATED LOCATION ACTIVITIES (PICNIC, BOATING, PHOTO, LANTERNS, GIFTS, TV ROOM) ---
+        function goToSpot(spot) {
+            if (state.sittingOnBench) toggleBenchSit();
+            if (state.activeActivity) exitCurrentActivity();
+            if (state.travelMode !== 'walk') setTravelMode('walk');
+
+            if (spot === 'picnic') {
+                state.pos.copy(state.picnicPos).add(new THREE.Vector3(0, 0, 1.8));
+                state.heading = Math.PI;
+                startPicnicActivity();
+            } else if (spot === 'boating') {
+                state.pos.copy(state.dockPos);
+                startBoatingActivity();
+            } else if (spot === 'photo') {
+                state.pos.copy(state.photoArchPos).add(new THREE.Vector3(0, 0, 1.2));
+                startPhotoMode();
+            } else if (spot === 'lantern') {
+                state.pos.copy(state.lanternGrovePos).add(new THREE.Vector3(0, 0, 2.2));
+                startLanternNight();
+            } else if (spot === 'gift') {
+                state.pos.copy(state.giftCartPos).add(new THREE.Vector3(1.5, 0, 1.5));
+                openGiftModal();
+            } else if (spot === 'tvroom') {
+                state.pos.copy(state.tvRoomPos).add(new THREE.Vector3(0, 0, 2.2));
+                startTvRoomActivity();
+            }
+        }
+
+        function triggerNearbyActivity() {
+            if (state.activeActivity) {
+                exitCurrentActivity();
+                return;
+            }
+            if (state.nearbySpot === 'picnic') startPicnicActivity();
+            else if (state.nearbySpot === 'boating') startBoatingActivity();
+            else if (state.nearbySpot === 'photo') startPhotoMode();
+            else if (state.nearbySpot === 'lantern') startLanternNight();
+            else if (state.nearbySpot === 'gift') openGiftModal();
+            else if (state.nearbySpot === 'tvroom') startTvRoomActivity();
+        }
+
+        function exitCurrentActivity() {
+            const prev = state.activeActivity;
+            state.activeActivity = null;
+            document.getElementById('tv-controls').classList.add('hidden');
+            if (!tvVideoEl.paused) tvVideoEl.pause();
+
+            if (prev === 'boating') {
+                state.pos.copy(state.dockPos).add(new THREE.Vector3(1.5, 0, 0));
+                state.alokPos.copy(state.pos).add(new THREE.Vector3(0, 0, 1.0));
+                showToast("Stepped back onto the lakeside dock! 🚣");
+            } else if (prev === 'picnic') {
+                state.pos.copy(state.picnicPos).add(new THREE.Vector3(0, 0, 2.0));
+                state.alokPos.copy(state.pos).add(new THREE.Vector3(1.0, 0, 0));
+            } else if (prev === 'tvroom') {
+                state.pos.copy(state.tvRoomPos).add(new THREE.Vector3(0, 0, 2.6));
+                state.alokPos.copy(state.pos).add(new THREE.Vector3(1.0, 0, 0));
+                showToast("Stepped outside the TV Lounge! 🌲");
+            }
+        }
+
+        function startPicnicActivity() {
+            if (state.travelMode !== 'walk') setTravelMode('walk');
+            state.activeActivity = 'picnic';
+            state.speed = 0;
+            playSound('hug');
+            updateVibes(14);
+            spawnFloatingHearts(state.picnicPos, 8);
+            showToast("🧺 Cozy Picnic Date! Enjoying cake & tea together 💕");
+        }
+
+        function startBoatingActivity() {
+            if (state.travelMode !== 'walk') setTravelMode('walk');
+            state.activeActivity = 'boating';
+            state.boatPos.set(-18.5, 0.08, -24);
+            state.boatHeading = -Math.PI / 2;
+            playSound('seat');
+            updateVibes(15);
+            showToast("🚣 Boating on the Lake! Use Joystick / WASD to row together!");
+        }
+
+        function startPhotoMode() {
+            if (state.travelMode !== 'walk') setTravelMode('walk');
+            state.activeActivity = 'photo';
+            state.photoPoseIndex = 0;
+            document.getElementById('top-hud').classList.add('hidden');
+            document.getElementById('bottom-hud').classList.add('hidden');
+            document.getElementById('activity-prompt').classList.add('hidden');
+            document.getElementById('photo-overlay').classList.remove('hidden');
+            playSound('shutter');
+            showToast("📸 Photo Mode! Drag screen to frame & tap Snap Memory!");
+        }
+
+        function exitPhotoMode() {
+            state.activeActivity = null;
+            document.getElementById('photo-overlay').classList.add('hidden');
+            document.getElementById('top-hud').classList.remove('hidden');
+            document.getElementById('bottom-hud').classList.remove('hidden');
+        }
+
+        function cyclePhotoPose() {
+            state.photoPoseIndex = (state.photoPoseIndex + 1) % 3;
+            playSound('call');
+            const poseNames = ['Sweet Side-by-Side 💕', 'Romantic Embrace 🤗', 'Playful Heart Pose ✨'];
+            showToast(`💃 Pose: ${poseNames[state.photoPoseIndex]}`);
+        }
+
+        function capturePhoto() {
+            playSound('shutter');
+            updateVibes(10);
+            spawnFloatingHearts(state.photoArchPos, 10);
+            renderer.render(scene, camera);
+            try {
+                const link = document.createElement('a');
+                link.download = 'Aarti_Alok_Park_Memory.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                showToast("📷 Memory Saved! Downloaded Aarti_Alok_Park_Memory.png 💖");
+            } catch (e) {
+                showToast("📷 Snapshot Captured! 💖");
+            }
+        }
+
+        function startLanternNight() {
+            if (!state.isDeepNight) toggleLighting();
+            playSound('hug');
+            updateVibes(15);
+            const lMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+            for (let i = 0; i < 14; i++) {
+                const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.10, 0.28, 10), lMat);
+                lantern.position.copy(state.lanternGrovePos).add(new THREE.Vector3(
+                    (Math.random() - 0.5) * 6,
+                    1.2 + Math.random() * 1.5,
+                    (Math.random() - 0.5) * 6
+                ));
+                lantern.userData = { vy: 0.7 + Math.random() * 0.5, life: 12 };
+                scene.add(lantern);
+                skyLanterns.push(lantern);
+            }
+            showToast("🏮 Sky Lanterns Released! Making a wish together ✨🌙");
+        }
+
+        function openGiftModal() {
+            document.getElementById('gift-modal').classList.remove('hidden');
+        }
+
+        function closeGiftModal() {
+            document.getElementById('gift-modal').classList.add('hidden');
+        }
+
+        function giveGift(type) {
+            closeGiftModal();
+            state.heldGiftType = type;
+            state.heldGiftTimer = 14;
+            alok.giftGroup.visible = true;
+            alok.roseMesh.visible = type === 'rose';
+            alok.teddyMesh.visible = type === 'teddy';
+            alok.chocoMesh.visible = type === 'choco';
+
+            playSound('kiss');
+            updateVibes(18);
+            spawnFloatingHearts(state.pos, 12);
+            const labels = {
+                rose: "🌹 Aarti gifted a Red Rose! Alok: It's gorgeous, just like you! 💕",
+                teddy: "🧸 Aarti gifted a Cute Teddy! Alok: I'll keep it forever! 🥰",
+                choco: "🍫 Aarti gifted Chocolates! Alok: Sweetest surprise ever! 😋"
+            };
+            showToast(labels[type]);
+        }
+
+        // --- COZY TV & SOFA LOUNGE HANDLERS ---
+        function startTvRoomActivity() {
+            if (state.travelMode !== 'walk') setTravelMode('walk');
+            state.activeActivity = 'tvroom';
+            state.speed = 0;
+            document.getElementById('tv-controls').classList.remove('hidden');
+            playSound('hug');
+            updateVibes(12);
+            spawnFloatingHearts(state.tvRoomPos, 8);
+
+            if (state.tvMediaMode === 'video' && tvVideoEl.src) {
+                tvVideoEl.play().catch(() => {
+                    tvVideoEl.muted = true;
+                    document.getElementById('btn-tv-mute').textContent = '🔇 Muted (Tap)';
+                    tvVideoEl.play();
+                });
+                showToast("📺 Watching our video together on the sofa! 🎬💕");
+            } else {
+                showToast("📺 Cozy Sofa Time! Tap '📁 Load My Video / Photos' to play yours! 💕");
+            }
+        }
+
+        function handleTvMediaUpload(event) {
+            const files = Array.from(event.target.files || []);
+            if (!files.length) return;
+
+            const videoFiles = files.filter(f => f.type.startsWith('video/'));
+            const imageFiles = files.filter(f => f.type.startsWith('image/'));
+
+            if (videoFiles.length > 0) {
+                state.tvMediaMode = 'video';
+                state.tvVideos = videoFiles.map(f => URL.createObjectURL(f));
+                tvVideoEl.onerror = null;
+                tvVideoEl.muted = false;
+                document.getElementById('btn-tv-mute').textContent = '🔊 Sound On';
+                playTvVideoAtIndex(0);
+                showToast(`🎬 Loaded ${videoFiles.length} video(s) into TV playlist! 💕`);
+            } else if (imageFiles.length > 0) {
+                if (!tvVideoEl.paused) tvVideoEl.pause();
+                state.tvMediaMode = 'photos';
+                state.tvPhotoIndex = 0;
+                state.tvSlideTimer = 0;
+                state.tvPhotos = imageFiles.map(imgFile => {
+                    const url = URL.createObjectURL(imgFile);
+                    const tex = new THREE.TextureLoader().load(url);
+                    tex.encoding = THREE.sRGBEncoding;
+                    return tex;
+                });
+                tvScreenMat.map = state.tvPhotos[0];
+                tvScreenMat.needsUpdate = true;
+                if (state.tvPhotos.length > 1) {
+                    const nextBtn = document.getElementById('btn-tv-next');
+                    nextBtn.textContent = '⏭️ Next Photo';
+                    nextBtn.classList.remove('hidden');
+                } else {
+                    document.getElementById('btn-tv-next').classList.add('hidden');
+                }
+                showToast(`🖼️ Loaded ${state.tvPhotos.length} memory photo(s) onto TV! 💕`);
+            }
+            event.target.value = '';
+        }
+
+        function toggleTvPlayPause() {
+            if (state.tvMediaMode !== 'video' || !tvVideoEl.src) {
+                showToast("Load a video file first to Play/Pause! 🎬");
+                return;
+            }
+            if (tvVideoEl.paused) {
+                tvVideoEl.play();
+                showToast("▶️ Playing video");
+            } else {
+                tvVideoEl.pause();
+                showToast("⏸️ Video paused");
+            }
+        }
+
+        function toggleTvMute() {
+            tvVideoEl.muted = !tvVideoEl.muted;
+            document.getElementById('btn-tv-mute').textContent = tvVideoEl.muted ? '🔇 Muted' : '🔊 Sound On';
+        }
+
+        function nextTvSlide() {
+            if (state.tvMediaMode === 'video' && state.tvVideos.length > 1) {
+                playTvVideoAtIndex(state.tvVideoIndex + 1);
+                showToast(`⏭️ Video ${state.tvVideoIndex + 1} of ${state.tvVideos.length}`);
+                return;
+            }
+            if (state.tvMediaMode !== 'photos' || state.tvPhotos.length === 0) return;
+            state.tvPhotoIndex = (state.tvPhotoIndex + 1) % state.tvPhotos.length;
+            tvScreenMat.map = state.tvPhotos[state.tvPhotoIndex];
+            tvScreenMat.needsUpdate = true;
+        }
+
         function cycleCamera() {
             const order = ['follow', 'orbit', 'cinematic'];
             const next = order[(order.indexOf(state.cameraMode) + 1) % order.length];
@@ -2779,7 +2532,6 @@
                 hemiLight.intensity = 0.38;
                 dirLight.color.setHex(0x7dd3fc);
                 dirLight.intensity = 0.55;
-                lamps.forEach(l => { l.intensity = 2.1; });
                 showToast("🌙 Deep Moonlight & Lanterns");
             } else {
                 btn.textContent = '🌙';
@@ -2788,7 +2540,6 @@
                 hemiLight.intensity = 1.35;
                 dirLight.color.setHex(0xfff1d2);
                 dirLight.intensity = 1.65;
-                lamps.forEach(l => { l.intensity = 1.35; });
                 showToast("🌅 Twilight Dusk Atmosphere");
             }
         }
@@ -2886,6 +2637,18 @@
             const dt = Math.min(clock.getDelta(), 0.05);
             const elapsed = clock.getElapsedTime();
 
+            // Update TV Idle Screen or Photo Slideshow
+            if (state.tvMediaMode === 'idle') {
+                updateTvIdleScreen(elapsed);
+            } else if (state.tvMediaMode === 'photos' && state.tvPhotos.length > 1) {
+                state.tvSlideTimer += dt;
+                if (state.tvSlideTimer >= 4.0) {
+                    state.tvSlideTimer = 0;
+                    nextTvSlide();
+                }
+            }
+
+            // Gather Throttle & Steering Input
             let throttle = 0;
             let turn = 0;
             if (state.keys.w) throttle += 1;
@@ -2898,41 +2661,28 @@
                 turn = -state.joy.x;
             }
 
+            // Auto-exit stationary activities if player moves joystick/WASD
             if (state.sittingOnBench && (Math.abs(throttle) > 0.25 || Math.abs(turn) > 0.25)) {
                 toggleBenchSit();
             }
+            if ((state.activeActivity === 'picnic' || state.activeActivity === 'tvroom') && (Math.abs(throttle) > 0.25 || Math.abs(turn) > 0.25)) {
+                exitCurrentActivity();
+            }
 
-            // Boating Rowboat Movement
+            // Movement Physics
             if (state.activeActivity === 'boating') {
-                if (Math.abs(throttle) > 0.05) {
-                    state.boatHeading += turn * 1.4 * dt;
-                    const bVx = Math.sin(state.boatHeading) * throttle * 3.6 * dt;
-                    const bVz = Math.cos(state.boatHeading) * throttle * 3.6 * dt;
-                    const nextBoat = state.boatPos.clone().add(new THREE.Vector3(bVx, 0, bVz));
-                    if (Math.hypot(nextBoat.x - state.pondCenter.x, nextBoat.z - state.pondCenter.z) < 12.2) {
-                        state.boatPos.copy(nextBoat);
-                    }
-                    leftOar.rotation.x = Math.sin(elapsed * 5) * 0.45;
-                    rightOar.rotation.x = Math.sin(elapsed * 5) * 0.45;
+                state.boatHeading += turn * 1.4 * dt;
+                const boatSpeed = throttle * 3.8;
+                const nextBoat = state.boatPos.clone().add(new THREE.Vector3(Math.sin(state.boatHeading) * boatSpeed * dt, 0, Math.cos(state.boatHeading) * boatSpeed * dt));
+                if (Math.hypot(nextBoat.x - state.pondCenter.x, nextBoat.z - state.pondCenter.z) < 12.2) {
+                    state.boatPos.copy(nextBoat);
                 }
                 boatGroup.position.copy(state.boatPos);
                 boatGroup.position.y = 0.08 + Math.sin(elapsed * 2.5) * 0.025;
                 boatGroup.rotation.y = state.boatHeading;
-
-                const fwdBoat = new THREE.Vector3(Math.sin(state.boatHeading), 0, Math.cos(state.boatHeading));
-                aarti.root.position.copy(boatGroup.position).addScaledVector(fwdBoat, 0.38);
-                aarti.root.position.y = -0.22;
-                aarti.root.rotation.y = state.boatHeading + Math.PI;
-                aarti.leftLegPivot.rotation.x = -1.35;
-                aarti.rightLegPivot.rotation.x = -1.35;
-
-                alok.root.position.copy(boatGroup.position).addScaledVector(fwdBoat, -0.42);
-                alok.root.position.y = -0.24;
-                alok.root.rotation.y = state.boatHeading;
-                alok.leftLegPivot.rotation.x = -1.35;
-                alok.rightLegPivot.rotation.x = -1.35;
-            } else if (!state.sittingOnBench && state.activeActivity !== 'picnic' && state.activeActivity !== 'photo' && state.activeActivity !== 'tvroom') {
-                // Normal Walking or Driving Physics
+                leftOar.rotation.y = Math.sin(elapsed * 4) * (Math.abs(throttle) > 0.1 ? 0.55 : 0.08);
+                rightOar.rotation.y = -Math.sin(elapsed * 4) * (Math.abs(throttle) > 0.1 ? 0.55 : 0.08);
+            } else if (!state.sittingOnBench && !state.activeActivity) {
                 const maxSpeed = state.travelMode === 'scooty' ? 11.5 : (state.travelMode === 'cycle' ? 7.8 : 4.2);
                 const accel = state.travelMode === 'walk' ? 18 : 14;
 
@@ -2961,140 +2711,141 @@
                 }
             }
 
-            // Proximity Prompts for Bench & 6 Activity Spots
+            // Contextual Prompts (Bench vs 6 Activity Locations)
             const nearBench = state.pos.distanceTo(state.benchPos) < 4.5;
             const benchPrompt = document.getElementById('bench-prompt');
-            if (nearBench || state.sittingOnBench) {
+            if ((nearBench || state.sittingOnBench) && !state.activeActivity) {
                 benchPrompt.classList.remove('hidden');
             } else {
                 benchPrompt.classList.add('hidden');
             }
 
-            const activityPrompt = document.getElementById('activity-prompt');
-            const activityBtn = document.getElementById('btn-activity-action');
+            const actPrompt = document.getElementById('activity-prompt');
+            const actBtn = document.getElementById('btn-activity-action');
             state.nearbySpot = null;
-            if (!nearBench && !state.sittingOnBench && !state.activeActivity) {
-                if (state.pos.distanceTo(state.picnicPos) < 4.2) {
+            if (!state.sittingOnBench && !nearBench && state.activeActivity !== 'photo' && state.activeActivity !== 'tvroom') {
+                if (state.activeActivity === 'boating') {
+                    actPrompt.classList.remove('hidden');
+                    actBtn.textContent = '🚶‍♀️ Dock & Step Out of Boat';
+                } else if (state.activeActivity === 'picnic') {
+                    actPrompt.classList.remove('hidden');
+                    actBtn.textContent = '🚶‍♀️ Stand Up from Picnic';
+                } else if (state.pos.distanceTo(state.picnicPos) < 3.6) {
                     state.nearbySpot = 'picnic';
-                    activityBtn.textContent = '🧺 Start Picnic Date Together';
-                } else if (state.pos.distanceTo(state.dockPos) < 4.5) {
+                    actPrompt.classList.remove('hidden');
+                    actBtn.textContent = '🧺 Sit for Picnic Date ✨';
+                } else if (state.pos.distanceTo(state.dockPos) < 3.8) {
                     state.nearbySpot = 'boating';
-                    activityBtn.textContent = '🚣 Board Rowboat on Lake';
-                } else if (state.pos.distanceTo(state.photoArchPos) < 4.2) {
+                    actPrompt.classList.remove('hidden');
+                    actBtn.textContent = '🚣 Board Rowboat Together';
+                } else if (state.pos.distanceTo(state.photoArchPos) < 3.5) {
                     state.nearbySpot = 'photo';
-                    activityBtn.textContent = '📸 Enter Floral Arch Photo Mode';
-                } else if (state.pos.distanceTo(state.lanternGrovePos) < 4.5) {
+                    actPrompt.classList.remove('hidden');
+                    actBtn.textContent = '📸 Enter Floral Photo Mode';
+                } else if (state.pos.distanceTo(state.lanternGrovePos) < 3.8) {
                     state.nearbySpot = 'lantern';
-                    activityBtn.textContent = '🏮 Light Sky Lanterns & Night Mode';
-                } else if (state.pos.distanceTo(state.giftCartPos) < 4.5) {
+                    actPrompt.classList.remove('hidden');
+                    actBtn.textContent = '🏮 Light Sky Lanterns';
+                } else if (state.pos.distanceTo(state.giftCartPos) < 3.6) {
                     state.nearbySpot = 'gift';
-                    activityBtn.textContent = '🎁 Open Gift Kiosk for Alok';
-                } else if (state.pos.distanceTo(state.tvRoomPos) < 5.0) {
+                    actPrompt.classList.remove('hidden');
+                    actBtn.textContent = '🎁 Choose Gift for Alok';
+                } else if (state.pos.distanceTo(state.tvRoomPos) < 4.2) {
                     state.nearbySpot = 'tvroom';
-                    activityBtn.textContent = '📺 Sit on Sofa & Watch Surprise TV';
+                    actPrompt.classList.remove('hidden');
+                    actBtn.textContent = '📺 Sit on Sofa & Watch TV ✨';
+                } else {
+                    actPrompt.classList.add('hidden');
                 }
-            }
-
-            if (state.nearbySpot) {
-                activityPrompt.classList.remove('hidden');
             } else {
-                activityPrompt.classList.add('hidden');
+                actPrompt.classList.add('hidden');
             }
 
-            // Update Action & Knockback Timers
+            // Update Timers & Held Gift
             if (state.aartiActionTimer > 0) {
                 state.aartiActionTimer -= dt;
                 if (state.aartiActionTimer <= 0) state.aartiAction = 'idle';
+            }
+            if (state.heldGiftTimer > 0) {
+                state.heldGiftTimer -= dt;
+                if (state.heldGiftTimer <= 0) {
+                    alok.giftGroup.visible = false;
+                    state.heldGiftType = null;
+                }
             }
             if (state.alokHitTimer > 0) {
                 state.alokHitTimer -= dt;
                 alok.dizzyGroup.visible = true;
                 alok.dizzyGroup.rotation.y += dt * 6;
-                state.alokPos.addScaledVector(state.alokKnockbackVel, dt);
-                state.alokKnockbackVel.multiplyScalar(Math.pow(0.06, dt));
-                if (state.alokKnockbackVert !== 0 || state.alokKnockbackY > 0) {
-                    state.alokKnockbackY += state.alokKnockbackVert * dt;
-                    state.alokKnockbackVert -= 14 * dt;
-                    if (state.alokKnockbackY <= 0) {
-                        state.alokKnockbackY = 0;
-                        state.alokKnockbackVert = 0;
-                    }
+                state.alokPos.addScaledVector(state.alokKnockVel, dt);
+                state.alokKnockVel.multiplyScalar(Math.pow(0.08, dt));
+                if (state.alokKnockHeight > 0 || alok.root.position.y > 0) {
+                    alok.root.position.y = Math.max(0, alok.root.position.y + state.alokKnockHeight * dt);
+                    state.alokKnockHeight -= 14 * dt;
                 }
             } else {
                 alok.dizzyGroup.visible = false;
                 state.alokHitType = null;
-                state.alokKnockbackY = 0;
+                state.alokKnockVel.set(0, 0, 0);
+                state.alokKnockHeight = 0;
             }
 
-            if (state.heldGiftTimer > 0) {
-                state.heldGiftTimer -= dt;
-                if (state.heldGiftTimer <= 0) {
-                    alok.heldRose.visible = false;
-                    alok.heldTeddy.visible = false;
-                    alok.heldChoco.visible = false;
-                }
-            }
-
-            // --- POSE CHARACTERS BY ACTIVE ACTIVITY / MODE ---
+            // --- POSE CHARACTERS & VEHICLES BY ACTIVITY / TRAVEL MODE ---
             if (state.activeActivity === 'tvroom') {
-                // Sitting together on the plush sofa watching the Smart TV
-                aarti.root.position.set(state.tvRoomPos.x - 0.45, -0.10, state.tvRoomPos.z + 1.35);
+                // Sitting side-by-side on the plush sofa watching TV
+                aarti.root.position.set(state.tvRoomPos.x - 0.52, -0.14, state.tvRoomPos.z + 1.05);
                 aarti.root.rotation.y = Math.PI;
                 aarti.leftLegPivot.rotation.x = -1.35;
                 aarti.rightLegPivot.rotation.x = -1.35;
-                aarti.leftArmPivot.rotation.set(-0.4, 0, -0.15);
-                aarti.rightArmPivot.rotation.set(-0.4, 0, 0.15);
+                aarti.leftArmPivot.rotation.set(-0.35, 0, -0.1);
+                aarti.rightArmPivot.rotation.set(-0.35, 0, 0.1);
 
-                alok.root.position.set(state.tvRoomPos.x + 0.45, -0.12, state.tvRoomPos.z + 1.35);
+                alok.root.position.set(state.tvRoomPos.x + 0.52, -0.16, state.tvRoomPos.z + 1.05);
                 alok.root.rotation.y = Math.PI;
                 alok.leftLegPivot.rotation.x = -1.35;
                 alok.rightLegPivot.rotation.x = -1.35;
-                alok.leftArmPivot.rotation.set(-0.35, 0, -0.15);
-                alok.rightArmPivot.rotation.set(-0.35, 0, 0.15);
-
-                if (state.tvMediaMode === 'idle') {
-                    drawTvIdleScreen(elapsed);
-                    tvIdleTexture.needsUpdate = true;
-                } else if (state.tvMediaMode === 'photos' && state.tvPhotos.length > 1) {
-                    state.tvSlideTimer += dt;
-                    if (state.tvSlideTimer >= 3.5) {
-                        state.tvSlideTimer = 0;
-                        nextTvSlide();
-                    }
-                }
+                alok.leftArmPivot.rotation.set(-0.35, 0, -0.12);
+                alok.rightArmPivot.rotation.set(-0.35, 0, 0.12);
             } else if (state.activeActivity === 'picnic') {
-                aarti.root.position.set(state.picnicPos.x - 0.65, -0.32, state.picnicPos.z);
+                aarti.root.position.set(state.picnicPos.x - 0.65, -0.36, state.picnicPos.z + 0.15);
                 aarti.root.rotation.y = Math.PI / 2;
                 aarti.leftLegPivot.rotation.x = -1.45;
                 aarti.rightLegPivot.rotation.x = -1.45;
-                aarti.leftArmPivot.rotation.set(-0.5, 0, -0.2);
-                aarti.rightArmPivot.rotation.set(-0.5, 0, 0.2);
 
-                alok.root.position.set(state.picnicPos.x + 0.65, -0.34, state.picnicPos.z);
+                alok.root.position.set(state.picnicPos.x + 0.65, -0.38, state.picnicPos.z + 0.15);
                 alok.root.rotation.y = -Math.PI / 2;
                 alok.leftLegPivot.rotation.x = -1.45;
                 alok.rightLegPivot.rotation.x = -1.45;
-                alok.leftArmPivot.rotation.set(-0.5, 0, -0.2);
-                alok.rightArmPivot.rotation.set(-0.5, 0, 0.2);
+            } else if (state.activeActivity === 'boating') {
+                const fwdBoat = new THREE.Vector3(Math.sin(state.boatHeading), 0, Math.cos(state.boatHeading));
+                aarti.root.position.copy(state.boatPos).addScaledVector(fwdBoat, 0.35);
+                aarti.root.position.y = -0.12;
+                aarti.root.rotation.y = state.boatHeading + Math.PI;
+                aarti.leftLegPivot.rotation.x = -1.35;
+                aarti.rightLegPivot.rotation.x = -1.35;
+
+                alok.root.position.copy(state.boatPos).addScaledVector(fwdBoat, -0.45);
+                alok.root.position.y = -0.14;
+                alok.root.rotation.y = state.boatHeading;
+                alok.leftLegPivot.rotation.x = -1.35;
+                alok.rightLegPivot.rotation.x = -1.35;
             } else if (state.activeActivity === 'photo') {
-                aarti.root.position.set(state.photoArchPos.x - 0.36, 0, state.photoArchPos.z);
+                aarti.root.position.set(state.photoArchPos.x - 0.42, 0, state.photoArchPos.z);
                 aarti.root.rotation.y = 0;
-                alok.root.position.set(state.photoArchPos.x + 0.36, 0, state.photoArchPos.z);
+                alok.root.position.set(state.photoArchPos.x + 0.42, 0, state.photoArchPos.z);
                 alok.root.rotation.y = 0;
-                aarti.leftLegPivot.rotation.x = 0;
-                aarti.rightLegPivot.rotation.x = 0;
-                alok.leftLegPivot.rotation.x = 0;
-                alok.rightLegPivot.rotation.x = 0;
 
                 if (state.photoPoseIndex === 1) {
-                    aarti.leftArmPivot.rotation.set(-0.8, 0, 0.45);
-                    alok.rightArmPivot.rotation.set(-0.8, 0, -0.45);
+                    aarti.rightArmPivot.rotation.set(-0.9, 0, -0.35);
+                    alok.leftArmPivot.rotation.set(-0.9, 0, 0.35);
                 } else if (state.photoPoseIndex === 2) {
-                    aarti.rightArmPivot.rotation.set(-2.2, 0, 0.25);
-                    alok.leftArmPivot.rotation.set(-2.2, 0, -0.25);
+                    aarti.leftArmPivot.rotation.set(-2.4, 0, -0.3);
+                    alok.rightArmPivot.rotation.set(-2.4, 0, 0.3);
                 } else {
-                    aarti.leftArmPivot.rotation.set(-0.35, 0, 0.25);
-                    alok.rightArmPivot.rotation.set(-0.35, 0, -0.25);
+                    aarti.leftArmPivot.rotation.set(0, 0, -0.12);
+                    aarti.rightArmPivot.rotation.set(0, 0, 0.12);
+                    alok.leftArmPivot.rotation.set(0, 0, -0.12);
+                    alok.rightArmPivot.rotation.set(0, 0, 0.12);
                 }
             } else if (state.sittingOnBench) {
                 const rightVec = new THREE.Vector3(Math.cos(state.benchHeading), 0, -Math.sin(state.benchHeading));
@@ -3105,19 +2856,12 @@
                 aarti.root.rotation.y = state.benchHeading;
                 aarti.leftLegPivot.rotation.x = -1.35;
                 aarti.rightLegPivot.rotation.x = -1.35;
-                aarti.leftArmPivot.rotation.set(-0.4, 0, -0.12);
-                aarti.rightArmPivot.rotation.set(-0.4, 0, 0.12);
 
                 alok.root.position.copy(state.benchPos).addScaledVector(rightVec, 0.42).addScaledVector(fwdVec, 0.08);
                 alok.root.position.y = -0.16;
                 alok.root.rotation.y = state.benchHeading;
                 alok.leftLegPivot.rotation.x = -1.35;
                 alok.rightLegPivot.rotation.x = -1.35;
-                alok.leftArmPivot.rotation.set(-0.35, 0, -0.15);
-                alok.rightArmPivot.rotation.set(-0.35, 0, 0.15);
-
-                scooty.root.position.copy(state.parkedVehiclePos);
-                scooty.root.rotation.y = state.parkedVehicleHeading;
             } else if (state.travelMode === 'walk') {
                 aarti.root.position.copy(state.pos);
                 aarti.root.rotation.y = state.heading;
@@ -3146,13 +2890,13 @@
                     const rightVec = new THREE.Vector3(Math.cos(state.heading), 0, -Math.sin(state.heading));
                     const fwdVec = new THREE.Vector3(Math.sin(state.heading), 0, Math.cos(state.heading));
                     const targetAlok = state.alokHoldHands
-                        ? state.pos.clone().addScaledVector(rightVec, 0.56).addScaledVector(fwdVec, -0.02)
+                        ? state.pos.clone().addScaledVector(rightVec, 0.74).addScaledVector(fwdVec, -0.04)
                         : state.pos.clone().addScaledVector(fwdVec, -1.45);
 
                     const toTarget = targetAlok.clone().sub(state.alokPos);
                     const distToTarget = toTarget.length();
-                    if (distToTarget > 0.12) {
-                        const moveStep = Math.min(distToTarget, 4.4 * dt);
+                    if (distToTarget > 0.10) {
+                        const moveStep = Math.min(distToTarget, 4.5 * dt);
                         state.alokPos.add(toTarget.normalize().multiplyScalar(moveStep));
                         const desiredHeading = Math.atan2(toTarget.x, toTarget.z);
                         state.alokHeading = THREE.MathUtils.lerp(state.alokHeading, desiredHeading, dt * 8);
@@ -3170,16 +2914,16 @@
                         alok.rightArmPivot.rotation.x = THREE.MathUtils.lerp(alok.rightArmPivot.rotation.x, 0, dt * 10);
                     }
 
-                    // Linked Hand-Holding Arm Pose when side-by-side
-                    if (state.alokHoldHands && distToTarget < 0.45) {
-                        aarti.leftArmPivot.rotation.set(-0.32, 0, 0.28);
-                        alok.rightArmPivot.rotation.set(-0.32, 0, -0.28);
+                    // Link inner hands when Hand-Holding Walk is active
+                    if (state.alokHoldHands && distToTarget < 0.35) {
+                        aarti.rightArmPivot.rotation.set(-0.35, 0, -0.28);
+                        alok.leftArmPivot.rotation.set(-0.35, 0, 0.28);
                     }
                 }
-                alok.root.position.copy(state.alokPos);
-                alok.root.position.y = state.alokKnockbackY;
+                alok.root.position.x = state.alokPos.x;
+                alok.root.position.z = state.alokPos.z;
                 alok.root.rotation.y = state.alokHeading;
-            } else if (state.activeActivity !== 'boating') {
+            } else {
                 // Riding Scooty or Bicycle
                 const activeVeh = state.travelMode === 'scooty' ? scooty : cycle;
                 activeVeh.root.position.copy(state.pos);
@@ -3224,7 +2968,7 @@
                     const rightVec = new THREE.Vector3(Math.cos(state.heading), 0, -Math.sin(state.heading));
                     const targetAlok = state.pos.clone().addScaledVector(rightVec, 1.35).addScaledVector(fwdVec, -0.4);
                     const toT = targetAlok.clone().sub(state.alokPos);
-                    if (toT.length() > 0.15) {
+                    if (toT.length() > 0.15 && !state.soloAarti) {
                         state.alokPos.add(toT.normalize().multiplyScalar(Math.min(toT.length(), 9.5 * dt)));
                         state.alokWalkCycle += dt * 11;
                         const s = Math.sin(state.alokWalkCycle) * 0.65;
@@ -3236,9 +2980,9 @@
                 }
             }
 
-            // Aarti Playful & Romantic Action Animations
+            // Aarti Action Animations (Slap, Punch, Kick, Hug, Kiss)
             if (state.aartiAction === 'slap' || state.aartiAction === 'punch') {
-                const swing = Math.sin((0.75 - state.aartiActionTimer) * Math.PI * 3);
+                const swing = Math.sin((0.65 - state.aartiActionTimer) * Math.PI * 3);
                 aarti.rightArmPivot.rotation.x = -1.6 + swing * 0.8;
                 aarti.rightArmPivot.rotation.z = -0.35;
             } else if (state.aartiAction === 'kick') {
@@ -3246,9 +2990,11 @@
             } else if (state.aartiAction === 'hug' || state.aartiAction === 'kiss') {
                 aarti.leftArmPivot.rotation.set(-1.1, 0, 0.35);
                 aarti.rightArmPivot.rotation.set(-1.1, 0, -0.35);
+                alok.leftArmPivot.rotation.set(-1.1, 0, 0.35);
+                alok.rightArmPivot.rotation.set(-1.1, 0, -0.35);
                 if (state.aartiAction === 'kiss') {
-                    aarti.headGroup.rotation.x = 0.22;
-                    alok.headGroup.rotation.x = 0.18;
+                    aarti.headGroup.rotation.x = -0.22;
+                    alok.headGroup.rotation.x = 0.22;
                 }
             } else {
                 aarti.headGroup.rotation.x = 0;
@@ -3271,30 +3017,15 @@
                 aarti.pigtailPivots[1].rotation.x = wind;
             }
 
-            // Animate Fireflies
+            // Animate Fireflies, Floating Hearts & Sky Lanterns
             fireflies.forEach(ff => {
                 ff.position.y = ff.userData.baseY + Math.sin(elapsed * 1.8 + ff.userData.phase) * 0.35;
                 ff.position.x = ff.userData.baseX + Math.cos(elapsed * 1.1 + ff.userData.phase) * 0.45;
             });
 
-            // Animate Sky Lanterns
-            for (let i = skyLanterns.length - 1; i >= 0; i--) {
-                const sl = skyLanterns[i];
-                sl.position.y += sl.userData.vy * dt;
-                sl.position.x += Math.sin(elapsed + sl.userData.drift) * 0.25 * dt;
-                sl.userData.life -= dt;
-                if (sl.userData.life <= 0) {
-                    scene.remove(sl);
-                    skyLanterns.splice(i, 1);
-                }
-            }
-
-            // Animate Floating Hearts
             for (let i = floatingHearts.length - 1; i >= 0; i--) {
                 const h = floatingHearts[i];
                 h.position.y += h.userData.vy * dt;
-                h.position.x += h.userData.vx * dt;
-                h.position.z += h.userData.vz * dt;
                 h.rotation.y += dt * 3;
                 h.userData.life -= dt;
                 if (h.userData.life <= 0) {
@@ -3303,24 +3034,30 @@
                 }
             }
 
-            // Smooth Follow / Orbit / Close-Up / TV Room Camera
-            const focusTarget = aarti.root.position.clone().add(new THREE.Vector3(0, 1.25, 0));
+            for (let i = skyLanterns.length - 1; i >= 0; i--) {
+                const l = skyLanterns[i];
+                l.position.y += l.userData.vy * dt;
+                l.position.x += Math.sin(elapsed + i) * 0.12 * dt;
+                l.userData.life -= dt;
+                if (l.userData.life <= 0) {
+                    scene.remove(l);
+                    skyLanterns.splice(i, 1);
+                }
+            }
+
+            // Camera Framing
+            let focusTarget = aarti.root.position.clone().add(new THREE.Vector3(0, 1.25, 0));
             let desiredCamPos = new THREE.Vector3();
 
             if (state.activeActivity === 'tvroom') {
-                // Over-the-shoulder angle viewing both Aarti & Alok on the sofa AND the Smart TV screen!
-                focusTarget.set(state.tvRoomPos.x, state.tvRoomPos.y + 1.45, state.tvRoomPos.z - 1.35);
-                desiredCamPos.set(
-                    state.tvRoomPos.x + Math.sin(state.camYawOffset) * 1.6,
-                    state.tvRoomPos.y + 1.85,
-                    state.tvRoomPos.z + 2.55
-                );
+                focusTarget.set(state.tvRoomPos.x, state.tvRoomPos.y + 1.55, state.tvRoomPos.z - 2.3);
+                desiredCamPos.set(state.tvRoomPos.x + Math.sin(state.camYawOffset) * 1.5, state.tvRoomPos.y + 1.65, state.tvRoomPos.z + 2.45);
             } else if (state.activeActivity === 'photo') {
-                focusTarget.set(state.photoArchPos.x, 1.25, state.photoArchPos.z);
+                focusTarget.set(state.photoArchPos.x, 1.2, state.photoArchPos.z);
                 desiredCamPos.set(
-                    state.photoArchPos.x + Math.sin(state.camYawOffset) * 3.2,
-                    1.55 + state.camPitchOffset * 1.2,
-                    state.photoArchPos.z + Math.cos(state.camYawOffset) * 3.2
+                    focusTarget.x + Math.sin(state.camYawOffset) * 3.4,
+                    1.55,
+                    focusTarget.z + Math.cos(state.camYawOffset) * 3.4
                 );
             } else if (state.cameraMode === 'cinematic') {
                 const frontDir = new THREE.Vector3(Math.sin(state.heading + state.camYawOffset), 0, Math.cos(state.heading + state.camYawOffset));
@@ -3354,6 +3091,7 @@
             renderer.render(scene, camera);
         }
 
+        // Start main animation loop immediately
         animate();
     </script>
 </body>
