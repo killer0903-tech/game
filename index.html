@@ -360,7 +360,7 @@
                 './our_video.mp4',
             ],
             photoUrls: [
-                '.photo1.jpg'
+                './photo1.jpg',
             ],
             loveNotes: [
                 { title: '💖 Happy Surprise, BBU! 💖', subtitle: 'Every moment with you is my favorite adventure ✨' },
@@ -1918,16 +1918,28 @@
         scene.add(tvScreenMesh);
 
         function playTvVideoAtIndex(idx) {
-            if (!state.tvVideos.length) return;
+            if (!state.tvVideos.length) {
+                if (state.tvPhotos.length > 0) {
+                    startTvPhotoSlideshow(0);
+                } else {
+                    state.tvMediaMode = 'idle';
+                    document.getElementById('btn-tv-next').classList.add('hidden');
+                    tvScreenMat.map = tvIdleTexture;
+                    tvScreenMat.needsUpdate = true;
+                }
+                return;
+            }
+            state.tvMediaMode = 'video';
             state.tvVideoIndex = ((idx % state.tvVideos.length) + state.tvVideos.length) % state.tvVideos.length;
             tvVideoEl.src = state.tvVideos[state.tvVideoIndex];
-            tvVideoEl.loop = state.tvVideos.length === 1;
+            tvVideoEl.loop = (state.tvVideos.length === 1 && state.tvPhotos.length === 0);
             tvScreenMat.map = tvVideoTexture;
             tvScreenMat.needsUpdate = true;
 
-            if (state.tvVideos.length > 1) {
+            const totalItems = state.tvVideos.length + state.tvPhotos.length;
+            if (totalItems > 1) {
                 const nextBtn = document.getElementById('btn-tv-next');
-                nextBtn.textContent = `⏭️ Next Video (${state.tvVideoIndex + 1}/${state.tvVideos.length})`;
+                nextBtn.textContent = `⏭️ Next (${state.tvVideoIndex + 1}/${totalItems})`;
                 nextBtn.classList.remove('hidden');
             } else {
                 document.getElementById('btn-tv-next').classList.add('hidden');
@@ -1942,44 +1954,77 @@
             }
         }
 
+        function startTvPhotoSlideshow(idx = 0) {
+            if (!state.tvPhotos.length) {
+                if (state.tvVideos.length > 0) playTvVideoAtIndex(0);
+                return;
+            }
+            if (!tvVideoEl.paused) tvVideoEl.pause();
+            state.tvMediaMode = 'photos';
+            state.tvSlideTimer = 0;
+            state.tvPhotoIndex = ((idx % state.tvPhotos.length) + state.tvPhotos.length) % state.tvPhotos.length;
+            tvScreenMat.map = state.tvPhotos[state.tvPhotoIndex];
+            tvScreenMat.needsUpdate = true;
+
+            const totalItems = state.tvVideos.length + state.tvPhotos.length;
+            if (totalItems > 1) {
+                const nextBtn = document.getElementById('btn-tv-next');
+                nextBtn.textContent = `⏭️ Next (${state.tvVideos.length + state.tvPhotoIndex + 1}/${totalItems})`;
+                nextBtn.classList.remove('hidden');
+            } else {
+                document.getElementById('btn-tv-next').classList.add('hidden');
+            }
+        }
+
         tvVideoEl.addEventListener('ended', () => {
-            if (state.tvMediaMode === 'video' && state.tvVideos.length > 1) {
-                playTvVideoAtIndex(state.tvVideoIndex + 1);
-                showToast(`🎬 Playing Video ${state.tvVideoIndex + 1} of ${state.tvVideos.length} 💕`);
+            if (state.tvMediaMode === 'video') {
+                if (state.tvVideoIndex + 1 < state.tvVideos.length) {
+                    playTvVideoAtIndex(state.tvVideoIndex + 1);
+                    showToast(`🎬 Playing Video ${state.tvVideoIndex + 1} of ${state.tvVideos.length} 💕`);
+                } else if (state.tvPhotos.length > 0) {
+                    startTvPhotoSlideshow(0);
+                    showToast(`🖼️ Now showing our memory photos 💕`);
+                } else if (state.tvVideos.length > 1) {
+                    playTvVideoAtIndex(0);
+                }
             }
         });
 
         function initSurpriseTvMedia() {
+            const loader = new THREE.TextureLoader();
+            const photoList = (SURPRISE_TV_MEDIA.photoUrls || []).filter(Boolean);
+            state.tvPhotos = [];
+
+            photoList.forEach(url => {
+                loader.load(
+                    url,
+                    tex => {
+                        tex.encoding = THREE.sRGBEncoding;
+                        state.tvPhotos.push(tex);
+                        if (state.tvMediaMode === 'idle' && state.tvVideos.length === 0) {
+                            startTvPhotoSlideshow(0);
+                        } else {
+                            const totalItems = state.tvVideos.length + state.tvPhotos.length;
+                            if (totalItems > 1) {
+                                document.getElementById('btn-tv-next').classList.remove('hidden');
+                            }
+                        }
+                    },
+                    undefined,
+                    () => { /* Skip missing photo file gracefully */ }
+                );
+            });
+
             const urls = (SURPRISE_TV_MEDIA.videoUrls || []).filter(Boolean);
             if (urls.length > 0) {
-                state.tvMediaMode = 'video';
                 state.tvVideos = [...urls];
                 tvVideoEl.onerror = () => {
                     state.tvVideos.splice(state.tvVideoIndex, 1);
-                    if (state.tvVideos.length > 0) {
-                        playTvVideoAtIndex(state.tvVideoIndex);
-                    } else {
-                        state.tvMediaMode = 'idle';
-                        document.getElementById('btn-tv-next').classList.add('hidden');
-                        tvScreenMat.map = tvIdleTexture;
-                        tvScreenMat.needsUpdate = true;
-                    }
+                    playTvVideoAtIndex(state.tvVideoIndex);
                 };
                 playTvVideoAtIndex(0);
-            } else if (SURPRISE_TV_MEDIA.photoUrls && SURPRISE_TV_MEDIA.photoUrls.length > 0) {
-                state.tvMediaMode = 'photos';
-                state.tvPhotos = SURPRISE_TV_MEDIA.photoUrls.map(url => {
-                    const tex = new THREE.TextureLoader().load(url);
-                    tex.encoding = THREE.sRGBEncoding;
-                    return tex;
-                });
-                tvScreenMat.map = state.tvPhotos[0];
-                tvScreenMat.needsUpdate = true;
-                if (state.tvPhotos.length > 1) {
-                    const nextBtn = document.getElementById('btn-tv-next');
-                    nextBtn.textContent = '⏭️ Next Photo';
-                    nextBtn.classList.remove('hidden');
-                }
+            } else if (state.tvPhotos.length > 0) {
+                startTvPhotoSlideshow(0);
             }
         }
         initSurpriseTvMedia();
@@ -2450,35 +2495,26 @@
             const videoFiles = files.filter(f => f.type.startsWith('video/'));
             const imageFiles = files.filter(f => f.type.startsWith('image/'));
 
-            if (videoFiles.length > 0) {
-                state.tvMediaMode = 'video';
-                state.tvVideos = videoFiles.map(f => URL.createObjectURL(f));
-                tvVideoEl.onerror = null;
-                tvVideoEl.muted = false;
-                document.getElementById('btn-tv-mute').textContent = '🔊 Sound On';
-                playTvVideoAtIndex(0);
-                showToast(`🎬 Loaded ${videoFiles.length} video(s) into TV playlist! 💕`);
-            } else if (imageFiles.length > 0) {
-                if (!tvVideoEl.paused) tvVideoEl.pause();
-                state.tvMediaMode = 'photos';
-                state.tvPhotoIndex = 0;
-                state.tvSlideTimer = 0;
-                state.tvPhotos = imageFiles.map(imgFile => {
+            if (imageFiles.length > 0) {
+                const newPhotos = imageFiles.map(imgFile => {
                     const url = URL.createObjectURL(imgFile);
                     const tex = new THREE.TextureLoader().load(url);
                     tex.encoding = THREE.sRGBEncoding;
                     return tex;
                 });
-                tvScreenMat.map = state.tvPhotos[0];
-                tvScreenMat.needsUpdate = true;
-                if (state.tvPhotos.length > 1) {
-                    const nextBtn = document.getElementById('btn-tv-next');
-                    nextBtn.textContent = '⏭️ Next Photo';
-                    nextBtn.classList.remove('hidden');
-                } else {
-                    document.getElementById('btn-tv-next').classList.add('hidden');
-                }
-                showToast(`🖼️ Loaded ${state.tvPhotos.length} memory photo(s) onto TV! 💕`);
+                state.tvPhotos = videoFiles.length > 0 ? newPhotos : [...state.tvPhotos, ...newPhotos];
+            }
+
+            if (videoFiles.length > 0) {
+                state.tvVideos = videoFiles.map(f => URL.createObjectURL(f));
+                tvVideoEl.onerror = null;
+                tvVideoEl.muted = false;
+                document.getElementById('btn-tv-mute').textContent = '🔊 Sound On';
+                playTvVideoAtIndex(0);
+                showToast(`🎬 Loaded ${videoFiles.length} video(s)${imageFiles.length ? ` & ${imageFiles.length} photo(s)` : ''}! 💕`);
+            } else if (imageFiles.length > 0) {
+                startTvPhotoSlideshow(0);
+                showToast(`🖼️ Loaded ${imageFiles.length} memory photo(s) onto TV! 💕`);
             }
             event.target.value = '';
         }
@@ -2503,45 +2539,29 @@
         }
 
         function nextTvSlide() {
-            if (state.tvMediaMode === 'video' && state.tvVideos.length > 1) {
-                playTvVideoAtIndex(state.tvVideoIndex + 1);
-                showToast(`⏭️ Video ${state.tvVideoIndex + 1} of ${state.tvVideos.length}`);
+            if (state.tvMediaMode === 'video') {
+                if (state.tvVideoIndex + 1 < state.tvVideos.length) {
+                    playTvVideoAtIndex(state.tvVideoIndex + 1);
+                    showToast(`⏭️ Video ${state.tvVideoIndex + 1} of ${state.tvVideos.length}`);
+                } else if (state.tvPhotos.length > 0) {
+                    startTvPhotoSlideshow(0);
+                    showToast(`🖼️ Photo 1 of ${state.tvPhotos.length}`);
+                } else if (state.tvVideos.length > 1) {
+                    playTvVideoAtIndex(0);
+                    showToast(`⏭️ Video 1 of ${state.tvVideos.length}`);
+                }
                 return;
             }
-            if (state.tvMediaMode !== 'photos' || state.tvPhotos.length === 0) return;
-            state.tvPhotoIndex = (state.tvPhotoIndex + 1) % state.tvPhotos.length;
-            tvScreenMat.map = state.tvPhotos[state.tvPhotoIndex];
-            tvScreenMat.needsUpdate = true;
-        }
-
-        function cycleCamera() {
-            const order = ['follow', 'orbit', 'cinematic'];
-            const next = order[(order.indexOf(state.cameraMode) + 1) % order.length];
-            state.cameraMode = next;
-            const labels = { follow: 'Follow', orbit: 'Side View', cinematic: 'Close-Up' };
-            document.getElementById('cam-label').textContent = labels[next];
-            showToast(`🎥 Camera: ${labels[next]}`);
-        }
-
-        function toggleLighting() {
-            state.isDeepNight = !state.isDeepNight;
-            const btn = document.getElementById('btn-time');
-            if (state.isDeepNight) {
-                btn.textContent = '🌅';
-                scene.background.setHex(0x091116);
-                scene.fog.color.setHex(0x091116);
-                hemiLight.intensity = 0.38;
-                dirLight.color.setHex(0x7dd3fc);
-                dirLight.intensity = 0.55;
-                showToast("🌙 Deep Moonlight & Lanterns");
-            } else {
-                btn.textContent = '🌙';
-                scene.background.setHex(0x91b8a0);
-                scene.fog.color.setHex(0x9abca4);
-                hemiLight.intensity = 1.35;
-                dirLight.color.setHex(0xfff1d2);
-                dirLight.intensity = 1.65;
-                showToast("🌅 Twilight Dusk Atmosphere");
+            if (state.tvMediaMode === 'photos' && state.tvPhotos.length > 0) {
+                if (state.tvPhotoIndex + 1 < state.tvPhotos.length) {
+                    startTvPhotoSlideshow(state.tvPhotoIndex + 1);
+                    showToast(`🖼️ Photo ${state.tvPhotoIndex + 1} of ${state.tvPhotos.length}`);
+                } else if (state.tvVideos.length > 0) {
+                    playTvVideoAtIndex(0);
+                    showToast(`🎬 Back to Video 1`);
+                } else {
+                    startTvPhotoSlideshow(0);
+                }
             }
         }
 
@@ -2641,11 +2661,17 @@
             // Update TV Idle Screen or Photo Slideshow
             if (state.tvMediaMode === 'idle') {
                 updateTvIdleScreen(elapsed);
-            } else if (state.tvMediaMode === 'photos' && state.tvPhotos.length > 1) {
+            } else if (state.tvMediaMode === 'photos' && state.tvPhotos.length > 0) {
                 state.tvSlideTimer += dt;
                 if (state.tvSlideTimer >= 4.0) {
                     state.tvSlideTimer = 0;
-                    nextTvSlide();
+                    if (state.tvPhotoIndex + 1 < state.tvPhotos.length) {
+                        startTvPhotoSlideshow(state.tvPhotoIndex + 1);
+                    } else if (state.tvVideos.length > 0) {
+                        playTvVideoAtIndex(0);
+                    } else if (state.tvPhotos.length > 1) {
+                        startTvPhotoSlideshow(0);
+                    }
                 }
             }
 
