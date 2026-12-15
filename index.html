@@ -1,0 +1,3360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Aarti & Alok's 3D Park Ride</title>
+    <!-- Tailwind CSS for responsive HUD -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Quicksand & Poppins -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Poppins', sans-serif;
+            background: #0b1311;
+        }
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .title-font {
+            font-family: 'Quicksand', sans-serif;
+        }
+        .glass-panel {
+            background: rgba(18, 35, 31, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(225, 202, 151, 0.28);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+            color: #e6efe9;
+        }
+        .glass-dark {
+            background: rgba(11, 18, 16, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(163, 198, 174, 0.18);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+            color: #e6efe9;
+        }
+        .game-btn {
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease, background-color 0.2s;
+            cursor: pointer;
+        }
+        .game-btn:active {
+            transform: scale(0.92);
+        }
+        .game-btn:hover {
+            transform: translateY(-1px);
+        }
+        .pulse-glow {
+            animation: pulseGlow 2.2s infinite;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.6); }
+            50% { box-shadow: 0 0 0 10px rgba(217, 119, 6, 0); }
+        }
+        /* Virtual Joystick */
+        #joystick-zone {
+            position: relative;
+            width: 116px;
+            height: 116px;
+            border-radius: 50%;
+            background: rgba(18, 28, 25, 0.58);
+            border: 2px solid rgba(163, 198, 174, 0.35);
+            backdrop-filter: blur(8px);
+            box-shadow: inset 0 2px 12px rgba(0,0,0,0.45);
+        }
+        #joystick-knob {
+            position: absolute;
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #6b8e78, #3d5a49);
+            border: 2px solid #d1e3d7;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+            top: 33px;
+            left: 33px;
+            pointer-events: none;
+        }
+        /* Floating reaction toast */
+        @keyframes floatUpFade {
+            0% { opacity: 0; transform: translate(-50%, 10px) scale(0.85); }
+            15% { opacity: 1; transform: translate(-50%, 0px) scale(1.02); }
+            85% { opacity: 1; transform: translate(-50%, -16px) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -30px) scale(0.95); }
+        }
+        .speech-bubble {
+            animation: floatUpFade 2.5s ease-out forwards;
+        }
+    </style>
+</head>
+<body>
+    <!-- 3D Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Floating Speech / Reaction Toast Container -->
+    <div id="toast-container" class="pointer-events-none fixed inset-0 z-30 overflow-hidden"></div>
+
+    <!-- Top Header HUD -->
+    <div id="top-hud" class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <!-- Title & Love/Fun Meter -->
+        <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
+            <div id="mode-icon-badge" class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-800 to-teal-950 border border-emerald-500/30 flex items-center justify-center text-amber-300 font-bold text-lg shadow">
+                🚶‍♀️
+            </div>
+            <div>
+                <h1 class="title-font font-bold text-stone-100 text-sm sm:text-base leading-tight">Aarti & Alok</h1>
+                <div class="flex items-center gap-2 text-xs text-stone-300">
+                    <span id="status-badge" class="font-semibold text-emerald-300">Walking in Park</span>
+                    <span>•</span>
+                    <span id="bond-score" class="font-semibold text-amber-300">✨ Vibes: 100%</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Right Controls: Walk/Scooty/Cycle Switcher, Outfit, Camera, Atmosphere, Sound -->
+        <div class="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 pointer-events-auto">
+            <!-- Mode Switcher: Walk / Scooty / Cycle -->
+            <div class="glass-panel rounded-2xl p-1 flex items-center gap-1">
+                <button id="btn-walk" onclick="setTravelMode('walk')" class="game-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-700 text-white shadow">
+                    🚶‍♀️ Walk
+                </button>
+                <button id="btn-scooty" onclick="setTravelMode('scooty')" class="game-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-stone-300 hover:bg-white/10">
+                    🛵 Scooty
+                </button>
+                <button id="btn-cycle" onclick="setTravelMode('cycle')" class="game-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-stone-300 hover:bg-white/10">
+                    🚲 Cycle
+                </button>
+            </div>
+
+            <!-- Outfit Skin Toggle (Anime Scout vs Tactical Armor) -->
+            <button id="btn-outfit" onclick="toggleOutfit()" class="glass-panel game-btn rounded-2xl px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-semibold text-emerald-200 flex items-center gap-1" title="Switch Character Outfits">
+                🧥 <span id="outfit-label">Anime Scout</span>
+            </button>
+
+            <!-- Camera View Button -->
+            <button id="btn-camera" onclick="cycleCamera()" class="glass-panel game-btn rounded-2xl px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-semibold text-stone-200 flex items-center gap-1" title="Switch Camera View">
+                🎥 <span class="hidden md:inline" id="cam-label">Follow</span>
+            </button>
+
+            <!-- Atmosphere Toggle (Twilight Dusk vs Deep Moonlight) -->
+            <button id="btn-time" onclick="toggleLighting()" class="glass-panel game-btn rounded-2xl px-2.5 py-2 text-xs sm:text-sm font-semibold text-amber-300" title="Toggle Twilight / Moonlight">
+                🌙
+            </button>
+
+            <!-- Sound Toggle -->
+            <button id="btn-sound" onclick="toggleSound()" class="glass-panel game-btn rounded-2xl px-2.5 py-2 text-xs sm:text-sm font-semibold text-stone-200" title="Toggle Sound">
+                🔊
+            </button>
+        </div>
+    </div>
+
+    <!-- Contextual Bench Prompt (Appears near Park Bench) -->
+    <div id="bench-prompt" class="fixed top-20 left-1/2 -translate-x-1/2 z-20 hidden">
+        <button onclick="toggleBenchSit()" id="btn-bench-action" class="game-btn pulse-glow bg-gradient-to-r from-amber-700 to-stone-800 text-amber-100 font-bold px-5 py-2.5 rounded-full shadow-2xl border border-amber-400/50 text-xs sm:text-sm flex items-center gap-2">
+            🪑 Sit Together on Lakeside Bench ✨
+        </button>
+    </div>
+
+    <!-- Contextual Activity Prompt (Picnic, Boating, Photo Arch, Lantern Grove, Gift Cart) -->
+    <div id="activity-prompt" class="fixed top-20 left-1/2 -translate-x-1/2 z-20 hidden">
+        <button onclick="triggerNearbyActivity()" id="btn-activity-action" class="game-btn pulse-glow bg-gradient-to-r from-emerald-800 to-teal-900 text-amber-100 font-bold px-5 py-2.5 rounded-full shadow-2xl border border-amber-300/50 text-xs sm:text-sm flex items-center gap-2">
+            ✨ Start Activity
+        </button>
+    </div>
+
+    <!-- Photo Mode Overlay Frame (Hidden unless Photo Mode is active) -->
+    <div id="photo-overlay" class="fixed inset-0 z-40 pointer-events-none hidden flex flex-col justify-between p-4 sm:p-6">
+        <div class="flex items-center justify-between pointer-events-auto">
+            <div class="glass-panel rounded-2xl px-4 py-2 text-xs sm:text-sm font-bold text-amber-200 flex items-center gap-2">
+                📸 Photo Mode • Drag to Frame
+            </div>
+            <button onclick="exitPhotoMode()" class="game-btn glass-dark rounded-2xl px-4 py-2 text-xs sm:text-sm font-bold text-rose-200 border border-rose-400/40">
+                ✕ Exit Photo
+            </button>
+        </div>
+        <div class="flex items-center justify-center gap-3 pointer-events-auto mb-2">
+            <button onclick="cyclePhotoPose()" class="game-btn glass-panel rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-bold text-emerald-200">
+                💃 Change Pose
+            </button>
+            <button onclick="capturePhoto()" class="game-btn bg-gradient-to-r from-amber-600 to-rose-600 text-white rounded-2xl px-6 py-2.5 text-xs sm:text-sm font-bold shadow-xl border border-amber-200/50">
+                📷 Snap Memory!
+            </button>
+        </div>
+    </div>
+
+    <!-- Gift Selection Modal (Opens at Gift Cart) -->
+    <div id="gift-modal" class="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl max-w-sm w-full p-5 text-center border border-amber-400/40 shadow-2xl">
+            <div class="text-3xl mb-1">🎁💕</div>
+            <h3 class="title-font text-lg font-bold text-amber-200 mb-1">Gift Kiosk for Alok</h3>
+            <p class="text-xs text-stone-300 mb-4">Choose a sweet surprise for Aarti to gift Alok:</p>
+            <div class="grid grid-cols-3 gap-2 mb-4">
+                <button onclick="giveGift('rose')" class="game-btn bg-rose-950/80 hover:bg-rose-900 border border-rose-400/40 rounded-2xl p-3 flex flex-col items-center gap-1">
+                    <span class="text-2xl">🌹</span>
+                    <span class="text-xs font-bold text-rose-100">Red Rose</span>
+                </button>
+                <button onclick="giveGift('teddy')" class="game-btn bg-amber-950/80 hover:bg-amber-900 border border-amber-400/40 rounded-2xl p-3 flex flex-col items-center gap-1">
+                    <span class="text-2xl">🧸</span>
+                    <span class="text-xs font-bold text-amber-100">Teddy</span>
+                </button>
+                <button onclick="giveGift('choco')" class="game-btn bg-stone-900/90 hover:bg-stone-800 border border-amber-300/40 rounded-2xl p-3 flex flex-col items-center gap-1">
+                    <span class="text-2xl">🍫</span>
+                    <span class="text-xs font-bold text-amber-200">Chocolates</span>
+                </button>
+            </div>
+            <button onclick="closeGiftModal()" class="game-btn text-xs text-stone-300 underline">Cancel</button>
+        </div>
+    </div>
+
+    <!-- Hidden File Input for TV Video / Photo Upload -->
+    <input type="file" id="tv-media-input" accept="video/*,image/*" multiple class="hidden" onchange="handleTvMediaUpload(event)">
+
+    <!-- Cozy TV Lounge Control Bar (Shown when sitting on the Sofa in the TV Room) -->
+    <div id="tv-controls" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 hidden">
+        <div class="glass-panel rounded-2xl px-3 py-2 flex flex-wrap items-center justify-center gap-2 shadow-2xl border border-amber-400/40">
+            <button onclick="document.getElementById('tv-media-input').click()" class="game-btn bg-gradient-to-r from-amber-600 to-rose-600 text-white rounded-xl px-3 py-1.5 text-xs font-bold shadow">
+                📁 Load My Video / Photos
+            </button>
+            <button id="btn-tv-play" onclick="toggleTvPlayPause()" class="game-btn bg-emerald-800/90 hover:bg-emerald-700 text-emerald-100 rounded-xl px-2.5 py-1.5 text-xs font-bold">
+                ⏯️ Play/Pause
+            </button>
+            <button id="btn-tv-mute" onclick="toggleTvMute()" class="game-btn bg-stone-800/90 hover:bg-stone-700 text-amber-200 rounded-xl px-2.5 py-1.5 text-xs font-bold">
+                🔊 Sound On
+            </button>
+            <button id="btn-tv-next" onclick="nextTvSlide()" class="game-btn bg-teal-900/90 hover:bg-teal-800 text-teal-100 rounded-xl px-2.5 py-1.5 text-xs font-bold hidden">
+                ⏭️ Next Photo
+            </button>
+            <button onclick="exitCurrentActivity()" class="game-btn bg-rose-950/90 hover:bg-rose-900 text-rose-200 rounded-xl px-2.5 py-1.5 text-xs font-bold border border-rose-400/30">
+                🚶‍♀️ Leave Sofa
+            </button>
+        </div>
+    </div>
+
+    <!-- Bottom Controls Container -->
+    <div id="bottom-hud" class="fixed bottom-0 left-0 right-0 z-20 p-3 sm:p-5 flex items-end justify-between pointer-events-none">
+        
+        <!-- Left: Touch Joystick + Keyboard Hint -->
+        <div class="flex flex-col items-start gap-2 pointer-events-auto">
+            <div id="joystick-zone" title="Drag to Walk or Drive">
+                <div id="joystick-knob"></div>
+            </div>
+            <div class="hidden md:block glass-dark text-stone-300 text-[11px] px-3 py-1 rounded-full">
+                🎮 <b>WASD / Arrows</b> Move • <b>Space</b> Call / Horn • <b>Drag Screen</b> Orbit
+            </div>
+        </div>
+
+        <!-- Center/Right: Action Bar & Pillion/Companion Toggle -->
+        <div class="flex flex-col items-end gap-2 pointer-events-auto max-w-[70%] sm:max-w-none">
+            
+            <!-- Ride & Companion Quick Actions -->
+            <div class="flex flex-wrap justify-end gap-1.5 sm:gap-2">
+                <!-- Call / Horn / Bell -->
+                <button onclick="honkHorn()" class="glass-panel game-btn rounded-2xl px-3 py-2 text-xs sm:text-sm font-bold text-amber-300 flex items-center gap-1 shadow">
+                    <span id="horn-icon">🗣️</span> <span id="horn-label">Call Alok</span>
+                </button>
+
+                <!-- Hand-Holding Walk / Seat Alok Toggle -->
+                <button id="btn-pillion" onclick="togglePillion()" class="game-btn rounded-2xl px-3.5 py-2 text-xs sm:text-sm font-bold bg-gradient-to-r from-emerald-800 to-teal-900 border border-emerald-400/40 text-emerald-100 shadow-lg flex items-center gap-1.5">
+                    🤝 <span id="pillion-label">Hand-Holding Walk</span>
+                </button>
+                <button id="btn-solo" onclick="toggleSoloAarti()" class="game-btn rounded-2xl px-3 py-2 text-xs sm:text-sm font-bold bg-gradient-to-r from-violet-800 to-fuchsia-900 border border-violet-300/40 text-violet-100 shadow-lg">
+                    🌸 <span id="solo-label">Explore Together</span>
+                </button>
+            </div>
+
+            <!-- Scenic Activity Spots Quick-Travel Bar -->
+            <div class="glass-panel rounded-2xl p-1 sm:p-1.5 flex flex-wrap justify-end gap-1 sm:gap-1.5">
+                <button id="btn-goto-bench" onclick="goToBench()" class="game-btn hover:bg-white/10 rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-amber-200 flex items-center gap-1">
+                    🪑 <span id="bench-btn-text">Bench</span>
+                </button>
+                <button onclick="goToSpot('picnic')" class="game-btn hover:bg-white/10 rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-rose-200 flex items-center gap-1">
+                    🧺 Picnic
+                </button>
+                <button onclick="goToSpot('boating')" class="game-btn hover:bg-white/10 rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-cyan-200 flex items-center gap-1">
+                    🚣 Boating
+                </button>
+                <button onclick="goToSpot('photo')" class="game-btn hover:bg-white/10 rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-pink-200 flex items-center gap-1">
+                    📸 Photo
+                </button>
+                <button onclick="goToSpot('lantern')" class="game-btn hover:bg-white/10 rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-amber-300 flex items-center gap-1">
+                    🏮 Lanterns
+                </button>
+                <button onclick="goToSpot('gift')" class="game-btn hover:bg-white/10 rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-emerald-200 flex items-center gap-1">
+                    🎁 Gifts
+                </button>
+                <button onclick="goToSpot('tvroom')" class="game-btn hover:bg-white/10 rounded-xl px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-violet-200 flex items-center gap-1">
+                    📺 TV Room
+                </button>
+            </div>
+
+            <!-- Playful & Romantic Interactions Bar (Aarti -> Alok) -->
+            <div class="glass-dark rounded-2xl p-1.5 sm:p-2 flex flex-wrap justify-end gap-1.5 sm:gap-2">
+                <button onclick="triggerInteraction('slap')" class="game-btn bg-rose-900/85 hover:bg-rose-800 border border-rose-500/30 text-rose-100 rounded-xl px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-bold flex items-center gap-1 shadow">
+                    👋 Slap
+                </button>
+                <button onclick="triggerInteraction('punch')" class="game-btn bg-amber-900/85 hover:bg-amber-800 border border-amber-500/30 text-amber-100 rounded-xl px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-bold flex items-center gap-1 shadow">
+                    👊 Punch
+                </button>
+                <button onclick="triggerInteraction('kick')" class="game-btn bg-orange-900/85 hover:bg-orange-800 border border-orange-500/30 text-orange-100 rounded-xl px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-bold flex items-center gap-1 shadow">
+                    🦵 Kick
+                </button>
+                <button onclick="triggerInteraction('hug')" class="game-btn bg-emerald-800/85 hover:bg-emerald-700 border border-emerald-400/30 text-emerald-100 rounded-xl px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-bold flex items-center gap-1 shadow">
+                    🤗 Hug
+                </button>
+                <button onclick="triggerInteraction('kiss')" class="game-btn bg-pink-800/85 hover:bg-pink-700 border border-pink-400/30 text-pink-100 rounded-xl px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-bold flex items-center gap-1 shadow">
+                    😘 Kiss
+                </button>
+                <button onclick="triggerInteraction('treat')" class="game-btn bg-teal-900/85 hover:bg-teal-800 border border-teal-400/30 text-teal-100 rounded-xl px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-bold flex items-center gap-1 shadow">
+                    🥟 Momos
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Welcome Overlay Modal -->
+    <div id="welcome-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel rounded-3xl max-w-md w-full p-6 text-center shadow-2xl border border-emerald-500/30">
+            <div class="text-4xl mb-2">🌲🛵🏮</div>
+            <h2 class="title-font text-2xl font-bold text-stone-100 mb-1">Aarti & Alok's 3D Park Ride</h2>
+            <p class="text-xs sm:text-sm text-stone-300 mb-4">
+                Explore a lush anime-inspired park with Aarti & Alok! Hold hands on a meadow stroll, ride a scooty or cycle, enjoy a picnic date, row a boat on the lake, release sky lanterns, take photos, or exchange sweet gifts.
+            </p>
+            <div class="grid grid-cols-2 gap-2 text-left text-xs bg-black/40 border border-emerald-500/20 p-3 rounded-2xl mb-5 text-emerald-200">
+                <div>🚶‍♀️ <b>Modes:</b> Walk / Scooty / Cycle</div>
+                <div>🧺 <b>Dates:</b> Picnic, Boat & Bench</div>
+                <div>📸 <b>Memories:</b> Photo Arch & Gifts</div>
+                <div>🏮 <b>Night:</b> Sky Lantern Terrace</div>
+            </div>
+            <button onclick="startGame()" class="game-btn w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-700 to-teal-800 border border-emerald-400/40 text-white font-bold text-base shadow-lg">
+                Enter Park ✨
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 🎁 SURPRISE TV MEDIA CONFIG (PRE-LOAD YOUR VIDEO OR PHOTOS HERE!)
+         * ============================================================================
+         * Paste your direct video link (.mp4 / .webm) or photo links below so they
+         * play AUTOMATICALLY when Aarti & Alok sit on the TV Room sofa!
+         */
+        const SURPRISE_TV_MEDIA = {
+            // Example: 'https://your-link.com/our-video.mp4' or './our_video.mp4'
+            videoUrl: '',
+            // Example: ['https://your-link.com/photo1.jpg', './photo2.jpg']
+            photoUrls: [],
+            // Romantic messages shown on the built-in TV surprise reel if no URL is pasted yet
+            loveNotes: [
+                { title: '💖 Happy Surprise, BBU! 💖', subtitle: 'Every moment with you is my favorite adventure ✨' },
+                { title: '🛵 Our Twilight Rides & Walks', subtitle: 'From park benches to sky lanterns — forever with you 💕' },
+                { title: '🌟 Aarti & Alok Forever 🌟', subtitle: 'You make every single day brighter, my love ❤️' }
+            ]
+        };
+
+        /**
+         * ============================================================================
+         * AARTI (BBU) & ALOK 3D PARK ADVENTURE - COMPLETE SINGLE-FILE THREE.JS GAME
+         * ============================================================================
+         */
+
+        // --- GLOBAL GAME STATE ---
+        const state = {
+            started: false,
+            soundEnabled: true,
+            travelMode: 'walk', // 'walk' | 'scooty' | 'cycle'
+            outfitMode: 'casual', // 'casual' | 'tactical'
+            alokSeated: false,
+            alokHoldHands: true, // In walk mode: true = holds hands side-by-side, false = trails behind
+            soloAarti: false,
+            sittingOnBench: false,
+            cameraMode: 'follow', // 'follow' | 'orbit' | 'cinematic'
+            isDeepNight: false,
+            bondVibes: 100,
+
+            // Aarti / Vehicle Position & Physics
+            pos: new THREE.Vector3(0, 0, 15),
+            heading: Math.PI,
+            speed: 0,
+            steerAngle: 0,
+            wheelSpin: 0,
+            walkCycle: 0,
+
+            // Parked Vehicle Location
+            parkedVehiclePos: new THREE.Vector3(3.2, 0, 16.5),
+            parkedVehicleHeading: Math.PI * 0.85,
+
+            // Alok's Independent State
+            alokPos: new THREE.Vector3(1.1, 0, 15.2),
+            alokHeading: Math.PI,
+            alokWalkCycle: 0,
+            alokHitTimer: 0,
+            alokHitType: null,
+            alokKnockbackVel: new THREE.Vector3(0, 0, 0),
+            alokKnockbackVert: 0,
+            alokKnockbackY: 0,
+
+            // Aarti's Action Animation State
+            aartiAction: 'idle',
+            aartiActionTimer: 0,
+
+            // Screen Shake
+            shakeIntensity: 0,
+
+            // Input State
+            keys: { w: false, a: false, s: false, d: false },
+            joy: { active: false, x: 0, y: 0 },
+
+            // Camera Orbit Offset
+            camYawOffset: 0,
+            camPitchOffset: 0.32,
+            isDraggingCam: false,
+            lastPointer: { x: 0, y: 0 },
+
+            // World Landmarks & 6 Distinct Activity Spots
+            benchPos: new THREE.Vector3(-18, 0, -14),
+            benchHeading: Math.PI * 0.25,
+            pondCenter: new THREE.Vector3(-28, 0, -24),
+            stallPos: new THREE.Vector3(18, 0, -12),
+            picnicPos: new THREE.Vector3(14, 0, 12),
+            dockPos: new THREE.Vector3(-14.5, 0, -24),
+            photoArchPos: new THREE.Vector3(0, 0, -21),
+            lanternGrovePos: new THREE.Vector3(24, 0, 2),
+            giftCartPos: new THREE.Vector3(-14, 0, 14),
+            tvRoomPos: new THREE.Vector3(16, 0, -24),
+
+            // Active Activity States
+            activeActivity: null, // null | 'picnic' | 'boating' | 'photo' | 'tvroom'
+            nearbySpot: null,
+            photoPoseIndex: 0,
+            boatPos: new THREE.Vector3(-18.5, 0.08, -24),
+            boatHeading: -Math.PI / 2,
+            heldGiftType: null,
+            heldGiftTimer: 0,
+
+            // TV Media Playback State
+            tvMediaMode: 'idle', // 'idle' | 'video' | 'photos'
+            tvPhotos: [],
+            tvPhotoIndex: 0,
+            tvSlideTimer: 0
+        };
+
+        // --- WEB AUDIO SYNTHESIZER ---
+        let audioCtx = null;
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playSound(type) {
+            if (!state.soundEnabled) return;
+            try {
+                initAudio();
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'horn') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(380, now);
+                    osc.frequency.setValueAtTime(480, now + 0.12);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+                    osc.start(now);
+                    osc.stop(now + 0.33);
+                } else if (type === 'bell') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(1280, now);
+                    osc.frequency.setValueAtTime(1680, now + 0.08);
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+                    osc.start(now);
+                    osc.stop(now + 0.43);
+                } else if (type === 'call') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(680, now + 0.14);
+                    gain.gain.setValueAtTime(0.14, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                    osc.start(now);
+                    osc.stop(now + 0.23);
+                } else if (type === 'slap') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(780, now);
+                    osc.frequency.exponentialRampToValueAtTime(130, now + 0.18);
+                    gain.gain.setValueAtTime(0.28, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                    osc.start(now);
+                    osc.stop(now + 0.21);
+                } else if (type === 'punch') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(165, now);
+                    osc.frequency.exponentialRampToValueAtTime(48, now + 0.22);
+                    gain.gain.setValueAtTime(0.34, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                    osc.start(now);
+                    osc.stop(now + 0.26);
+                } else if (type === 'kick') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(210, now);
+                    osc.frequency.exponentialRampToValueAtTime(520, now + 0.14);
+                    osc.frequency.exponentialRampToValueAtTime(140, now + 0.3);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+                    osc.start(now);
+                    osc.stop(now + 0.33);
+                } else if (type === 'hug' || type === 'treat' || type === 'kiss') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.setValueAtTime(554.37, now + 0.11);
+                    osc.frequency.setValueAtTime(659.25, now + 0.22);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+                    osc.start(now);
+                    osc.stop(now + 0.52);
+                } else if (type === 'seat') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(300, now);
+                    osc.frequency.exponentialRampToValueAtTime(580, now + 0.12);
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (type === 'shutter') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(1200, now);
+                    osc.frequency.exponentialRampToValueAtTime(240, now + 0.08);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                }
+            } catch (e) {
+                console.warn('Audio error:', e);
+            }
+        }
+
+        // --- THREE.JS SCENE & LIGHTING SETUP ---
+        const canvas = document.getElementById('game-canvas');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x91b8a0);
+        scene.fog = new THREE.FogExp2(0x9abca4, 0.0048);
+
+        const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 280);
+        camera.position.set(0, 4.5, 21);
+
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.shadowMap.autoUpdate = true;
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.18;
+
+        const hemiLight = new THREE.HemisphereLight(0xc9f0dc, 0x526b3d, 1.35);
+        hemiLight.position.set(0, 50, 0);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfff1d2, 1.65);
+        dirLight.position.set(32, 48, 22);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 2048;
+        dirLight.shadow.mapSize.height = 2048;
+        dirLight.shadow.camera.near = 5;
+        dirLight.shadow.camera.far = 150;
+        const d = 55;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        dirLight.shadow.bias = -0.0005;
+        scene.add(dirLight);
+
+        // --- PROCEDURAL TEXTURE HELPERS ---
+        function createFloralArmorTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#6f8766';
+            ctx.fillRect(0, 0, 512, 512);
+            for (let i = 0; i < 6000; i++) {
+                ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(15,24,15,0.06)';
+                ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+            }
+            ctx.strokeStyle = '#a4bd98';
+            ctx.lineWidth = 3;
+            for (let y = 44; y < 512; y += 84) {
+                for (let x = 44; x < 512; x += 84) {
+                    for (let p = 0; p < 6; p++) {
+                        const a = (p / 6) * Math.PI * 2;
+                        ctx.beginPath();
+                        ctx.ellipse(x + Math.cos(a) * 14, y + Math.sin(a) * 14, 11, 6, a, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+                    ctx.beginPath();
+                    ctx.arc(x, y, 6, 0, Math.PI * 2);
+                    ctx.fillStyle = '#b9cfa8';
+                    ctx.fill();
+                }
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function createAartiFaceTextures() {
+            const c = document.createElement('canvas');
+            c.width = 1024;
+            c.height = 1024;
+            const ctx = c.getContext('2d');
+
+            const baseGrad = ctx.createRadialGradient(512, 490, 90, 512, 512, 520);
+            baseGrad.addColorStop(0, '#eac1a3');
+            baseGrad.addColorStop(0.55, '#dfa985');
+            baseGrad.addColorStop(1, '#c78c68');
+            ctx.fillStyle = baseGrad;
+            ctx.fillRect(0, 0, 1024, 1024);
+
+            [-145, 145].forEach(bx => {
+                const blush = ctx.createRadialGradient(512 + bx, 565, 8, 512 + bx, 565, 88);
+                blush.addColorStop(0, 'rgba(214, 108, 102, 0.28)');
+                blush.addColorStop(1, 'rgba(214, 108, 102, 0)');
+                ctx.fillStyle = blush;
+                ctx.beginPath();
+                ctx.arc(512 + bx, 565, 88, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Forehead bindi
+            ctx.fillStyle = '#1b1110';
+            ctx.beginPath();
+            ctx.arc(512, 432, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Arched Eyebrows
+            [-1, 1].forEach(side => {
+                const ex = 512 + side * 108;
+                const ey = 486;
+                ctx.fillStyle = '#191210';
+                ctx.beginPath();
+                ctx.moveTo(ex - side * 56, ey - 36);
+                ctx.quadraticCurveTo(ex + side * 8, ey - 58, ex + side * 62, ey - 32);
+                ctx.quadraticCurveTo(ex + side * 8, ey - 44, ex - side * 56, ey - 28);
+                ctx.closePath();
+                ctx.fill();
+            });
+
+            // Nose stud
+            ctx.fillStyle = '#fff5d6';
+            ctx.beginPath();
+            ctx.arc(536, 582, 3.6, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Contoured Rose-Tinted Lips
+            const lx = 512;
+            const ly = 656;
+            ctx.fillStyle = '#b9535c';
+            ctx.beginPath();
+            ctx.moveTo(lx - 58, ly);
+            ctx.quadraticCurveTo(lx - 22, ly - 17, lx - 8, ly - 11);
+            ctx.quadraticCurveTo(lx, ly - 8, lx + 8, ly - 11);
+            ctx.quadraticCurveTo(lx + 22, ly - 17, lx + 58, ly);
+            ctx.quadraticCurveTo(lx, ly + 5, lx - 58, ly);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#d16872';
+            ctx.beginPath();
+            ctx.moveTo(lx - 54, ly + 1);
+            ctx.quadraticCurveTo(lx, ly + 28, lx + 54, ly + 1);
+            ctx.quadraticCurveTo(lx, ly + 6, lx - 54, ly + 1);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = '#6e2830';
+            ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            ctx.moveTo(lx - 58, ly);
+            ctx.quadraticCurveTo(lx, ly + 6, lx + 58, ly);
+            ctx.stroke();
+
+            const diffuseTex = new THREE.CanvasTexture(c);
+            diffuseTex.encoding = THREE.sRGBEncoding;
+            return diffuseTex;
+        }
+
+        function createHairStrandTexture() {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#140f0d';
+            ctx.fillRect(0, 0, 256, 512);
+            for (let x = 0; x < 256; x += 2) {
+                const tone = Math.random();
+                ctx.strokeStyle = tone > 0.72
+                    ? 'rgba(72, 52, 42, 0.35)'
+                    : (tone > 0.35 ? 'rgba(26, 19, 16, 0.65)' : 'rgba(8, 6, 5, 0.8)');
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.bezierCurveTo(
+                    x + Math.sin(x * 0.1) * 5, 170,
+                    x - Math.sin(x * 0.1) * 5, 340,
+                    x, 512
+                );
+                ctx.stroke();
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        function createFabricTexture(baseHex, seamHex = null) {
+            const c = document.createElement('canvas');
+            c.width = 256;
+            c.height = 256;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = baseHex;
+            ctx.fillRect(0, 0, 256, 256);
+
+            for (let y = 0; y < 256; y += 3) {
+                for (let x = 0; x < 256; x += 3) {
+                    ctx.fillStyle = ((x + y) % 6 === 0) ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.07)';
+                    ctx.fillRect(x, y, 2, 2);
+                }
+            }
+            if (seamHex) {
+                ctx.strokeStyle = seamHex;
+                ctx.setLineDash([5, 4]);
+                ctx.lineWidth = 2;
+                ctx.strokeRect(10, 10, 236, 236);
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            return tex;
+        }
+
+        // --- BUILD 3D CHARACTERS ---
+        function createAartiCharacter() {
+            const root = new THREE.Group();
+
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0c7ac, roughness: 0.48, metalness: 0.02 });
+            const faceMat = new THREE.MeshStandardMaterial({ map: createAartiFaceTextures(), roughness: 0.45, metalness: 0.02 });
+            const hairMat = new THREE.MeshStandardMaterial({
+                map: createHairStrandTexture(),
+                color: 0x36241c,
+                roughness: 0.38,
+                metalness: 0.08
+            });
+
+            const sageBlouseMat = new THREE.MeshStandardMaterial({ map: createFabricTexture('#b5c7b2', '#8fa38c'), roughness: 0.62 });
+            const khakiPantsMat = new THREE.MeshStandardMaterial({ map: createFabricTexture('#c8b79e', '#ab9980'), roughness: 0.72 });
+            const beltMat = new THREE.MeshStandardMaterial({ color: 0x5c4028, roughness: 0.55 });
+            const buckleMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.75, roughness: 0.3 });
+
+            const floralArmorMat = new THREE.MeshStandardMaterial({ map: createFloralArmorTexture(), roughness: 0.42, metalness: 0.25 });
+            const bronzeTrimMat = new THREE.MeshStandardMaterial({ color: 0xa68958, metalness: 0.65, roughness: 0.3 });
+            const sageScarfMat = new THREE.MeshStandardMaterial({ map: createFabricTexture('#8ca681'), roughness: 0.62, side: THREE.DoubleSide });
+
+            const torsoGroup = new THREE.Group();
+            root.add(torsoGroup);
+
+            const pelvisPoints = [
+                new THREE.Vector2(0.01, 0.54),
+                new THREE.Vector2(0.175, 0.57),
+                new THREE.Vector2(0.20, 0.66),
+                new THREE.Vector2(0.172, 0.76),
+                new THREE.Vector2(0.01, 0.77)
+            ];
+            const pelvisMesh = new THREE.Mesh(new THREE.LatheGeometry(pelvisPoints, 24), khakiPantsMat);
+            pelvisMesh.scale.set(1.04, 1.0, 0.84);
+            pelvisMesh.castShadow = true;
+            torsoGroup.add(pelvisMesh);
+
+            const torsoPoints = [
+                new THREE.Vector2(0.01, 0.74),
+                new THREE.Vector2(0.162, 0.76),
+                new THREE.Vector2(0.152, 0.90),
+                new THREE.Vector2(0.185, 1.08),
+                new THREE.Vector2(0.192, 1.24),
+                new THREE.Vector2(0.132, 1.32),
+                new THREE.Vector2(0.01, 1.33)
+            ];
+            const blouseTorso = new THREE.Mesh(new THREE.LatheGeometry(torsoPoints, 24), sageBlouseMat);
+            blouseTorso.scale.set(1.05, 1.0, 0.78);
+            blouseTorso.castShadow = true;
+            torsoGroup.add(blouseTorso);
+
+            const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.078, 0.18, 20), skinMat);
+            neckMesh.position.y = 1.38;
+            neckMesh.castShadow = true;
+            torsoGroup.add(neckMesh);
+
+            const casualOutfitParts = [blouseTorso, pelvisMesh];
+            [-1, 1].forEach(side => {
+                const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.085, 0.02), sageBlouseMat);
+                pocket.position.set(side * 0.095, 1.11, 0.145);
+                torsoGroup.add(pocket);
+                casualOutfitParts.push(pocket);
+
+                const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.13, 0.025), sageBlouseMat);
+                lapel.position.set(side * 0.065, 1.27, 0.115);
+                lapel.rotation.z = side * -0.28;
+                torsoGroup.add(lapel);
+                casualOutfitParts.push(lapel);
+            });
+
+            const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.178, 0.182, 0.052, 24), beltMat);
+            belt.scale.set(1.05, 1.0, 0.84);
+            belt.position.y = 0.75;
+            torsoGroup.add(belt);
+            casualOutfitParts.push(belt);
+
+            const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.028), buckleMat);
+            buckle.position.set(0, 0.75, 0.152);
+            torsoGroup.add(buckle);
+            casualOutfitParts.push(buckle);
+
+            const tacticalOutfitParts = [];
+            const armorChest = new THREE.Mesh(new THREE.LatheGeometry(torsoPoints, 24), floralArmorMat);
+            armorChest.scale.set(1.11, 1.01, 0.83);
+            armorChest.visible = false;
+            torsoGroup.add(armorChest);
+            tacticalOutfitParts.push(armorChest);
+
+            [-0.21, 0.21].forEach(sx => {
+                const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), bronzeTrimMat);
+                pauldron.position.set(sx, 1.25, 0);
+                pauldron.rotation.z = sx > 0 ? -0.35 : 0.35;
+                pauldron.visible = false;
+                torsoGroup.add(pauldron);
+                tacticalOutfitParts.push(pauldron);
+            });
+
+            const armorTabard = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.44, 0.035), floralArmorMat);
+            armorTabard.position.set(0, 0.52, 0.165);
+            armorTabard.visible = false;
+            torsoGroup.add(armorTabard);
+            tacticalOutfitParts.push(armorTabard);
+
+            const neckScarf = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.036, 12, 24), sageScarfMat);
+            neckScarf.rotation.x = Math.PI / 2;
+            neckScarf.position.y = 1.33;
+            neckScarf.visible = false;
+            torsoGroup.add(neckScarf);
+            tacticalOutfitParts.push(neckScarf);
+
+            [-0.19, 0.19].forEach(sx => {
+                const scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.84, 0.02), sageScarfMat);
+                scarfTail.position.set(sx, 0.92, -0.16);
+                scarfTail.rotation.x = 0.16;
+                scarfTail.visible = false;
+                torsoGroup.add(scarfTail);
+                tacticalOutfitParts.push(scarfTail);
+            });
+
+            // Sculpted Anime Head & 3D Eyes
+            const headGroup = new THREE.Group();
+            headGroup.position.y = 1.56;
+            root.add(headGroup);
+
+            const headGeo = new THREE.SphereGeometry(0.195, 36, 36);
+            const posAttr = headGeo.attributes.position;
+            const uvAttr = headGeo.attributes.uv;
+            for (let i = 0; i < posAttr.count; i++) {
+                let x = posAttr.getX(i);
+                let y = posAttr.getY(i);
+                let z = posAttr.getZ(i);
+
+                if (z > 0.03) {
+                    const frontRatio = (z - 0.03) / 0.165;
+                    z -= frontRatio * frontRatio * 0.036;
+                }
+                if (y < -0.01) {
+                    const dy = (-0.01 - y) / 0.185;
+                    x *= Math.max(0.52, 1 - Math.pow(dy, 1.32) * 0.42);
+                }
+                x *= 0.88;
+                posAttr.setXYZ(i, x, y, z);
+
+                const u = Math.max(0.01, Math.min(0.99, 0.5 + x / 0.38));
+                const v = Math.max(0.01, Math.min(0.99, 0.5 + y / 0.42));
+                uvAttr.setXY(i, u, v);
+            }
+            headGeo.computeVertexNormals();
+
+            const headMesh = new THREE.Mesh(headGeo, faceMat);
+            headMesh.castShadow = true;
+            headGroup.add(headMesh);
+
+            const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const eyeIrisMat = new THREE.MeshStandardMaterial({ color: 0x4e2c1b, roughness: 0.25 });
+            const eyePupilMat = new THREE.MeshBasicMaterial({ color: 0x140b06 });
+            const lashMat = new THREE.MeshBasicMaterial({ color: 0x1f1410 });
+
+            [-1, 1].forEach(side => {
+                const eyeGroup = new THREE.Group();
+                eyeGroup.position.set(side * 0.062, 0.008, 0.156);
+                eyeGroup.rotation.y = side * 0.22;
+                headGroup.add(eyeGroup);
+
+                const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 14), eyeWhiteMat);
+                sclera.scale.set(1.15, 0.95, 0.22);
+                eyeGroup.add(sclera);
+
+                const iris = new THREE.Mesh(new THREE.SphereGeometry(0.016, 14, 14), eyeIrisMat);
+                iris.scale.set(0.92, 1.15, 0.28);
+                iris.position.z = 0.004;
+                eyeGroup.add(iris);
+
+                const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 10), eyePupilMat);
+                pupil.scale.set(0.9, 1.1, 0.32);
+                pupil.position.z = 0.006;
+                eyeGroup.add(pupil);
+
+                const catchlight = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 8, 8), eyeWhiteMat);
+                catchlight.position.set(-0.005, 0.006, 0.008);
+                eyeGroup.add(catchlight);
+
+                const upperLash = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.026, 0.0032, 6, 16, Math.PI * 0.85),
+                    lashMat
+                );
+                upperLash.rotation.z = Math.PI * 0.075;
+                upperLash.position.z = 0.005;
+                eyeGroup.add(upperLash);
+            });
+
+            const noseMesh = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.042, 10), skinMat);
+            noseMesh.position.set(0, -0.022, 0.165);
+            noseMesh.rotation.x = 0.22;
+            headGroup.add(noseMesh);
+
+            [-0.158, 0.158].forEach(ex => {
+                const ear = new THREE.Mesh(new THREE.SphereGeometry(0.025, 12, 12), skinMat);
+                ear.scale.set(0.45, 1.2, 0.72);
+                ear.position.set(ex, -0.012, -0.01);
+                headGroup.add(ear);
+            });
+
+            const hairCap = new THREE.Mesh(
+                new THREE.SphereGeometry(0.205, 28, 28, 0, Math.PI * 2, 0, Math.PI * 0.64),
+                hairMat
+            );
+            hairCap.scale.set(0.92, 1.02, 1.03);
+            hairCap.rotation.x = -0.32;
+            hairCap.position.set(0, 0.018, -0.015);
+            headGroup.add(hairCap);
+
+            [-1, 1].forEach(side => {
+                const bangStrand = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.095, 10), hairMat);
+                bangStrand.position.set(side * 0.042, 0.132, 0.155);
+                bangStrand.rotation.set(0.28, 0, side * -0.34);
+                headGroup.add(bangStrand);
+
+                const sideStrand = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.015, 0.25, 12), hairMat);
+                sideStrand.position.set(side * 0.155, -0.025, 0.068);
+                sideStrand.rotation.z = side * -0.10;
+                headGroup.add(sideStrand);
+            });
+
+            return {
+                root,
+                headGroup,
+                casualOutfitParts,
+                tacticalOutfitParts,
+                skinMat
+            };
+        }
+
+        function attachAartiRemainingParts(aartiObj) {
+            const { root, headGroup } = aartiObj;
+            const hairMat = new THREE.MeshStandardMaterial({
+                map: createHairStrandTexture(),
+                color: 0x36241c,
+                roughness: 0.38,
+                metalness: 0.08
+            });
+            const skinMat = aartiObj.skinMat;
+            const sageBlouseMat = new THREE.MeshStandardMaterial({ map: createFabricTexture('#b5c7b2', '#8fa38c'), roughness: 0.62 });
+            const khakiPantsMat = new THREE.MeshStandardMaterial({ map: createFabricTexture('#c8b79e', '#ab9980'), roughness: 0.72 });
+            const creamSneakerMat = new THREE.MeshStandardMaterial({ color: 0xf0ece3, roughness: 0.55 });
+            const sneakerSoleMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.75 });
+            const tieMat = new THREE.MeshStandardMaterial({ color: 0x7c967a, roughness: 0.5 });
+
+            const pigtailPivots = [];
+            [-1, 1].forEach(side => {
+                const ptPivot = new THREE.Group();
+                ptPivot.position.set(side * 0.165, -0.06, -0.07);
+                headGroup.add(ptPivot);
+
+                const hairTie = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.008, 8, 16), tieMat);
+                hairTie.rotation.y = side * 0.6;
+                ptPivot.add(hairTie);
+
+                const upperTail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.042, 0.18, 12), hairMat);
+                upperTail.position.set(side * 0.025, -0.09, -0.02);
+                upperTail.rotation.z = side * 0.16;
+                upperTail.castShadow = true;
+                ptPivot.add(upperTail);
+
+                const lowerTail = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.19, 12), hairMat);
+                lowerTail.position.set(side * 0.042, -0.26, -0.03);
+                lowerTail.rotation.x = Math.PI;
+                lowerTail.rotation.z = side * -0.08;
+                lowerTail.castShadow = true;
+                ptPivot.add(lowerTail);
+
+                pigtailPivots.push(ptPivot);
+            });
+            aartiObj.pigtailPivots = pigtailPivots;
+
+            function buildArm(side) {
+                const pivot = new THREE.Group();
+                pivot.position.set(side * 0.222, 1.24, 0);
+
+                const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.056, 14, 14), sageBlouseMat);
+                pivot.add(shoulder);
+
+                const shortSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.050, 0.17, 14), sageBlouseMat);
+                shortSleeve.position.y = -0.085;
+                shortSleeve.castShadow = true;
+                pivot.add(shortSleeve);
+
+                const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.051, 0.009, 8, 16), sageBlouseMat);
+                cuff.rotation.x = Math.PI / 2;
+                cuff.position.y = -0.17;
+                pivot.add(cuff);
+
+                const upperSkinArm = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.038, 0.13, 14), skinMat);
+                upperSkinArm.position.y = -0.23;
+                pivot.add(upperSkinArm);
+
+                const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.031, 0.22, 14), skinMat);
+                forearm.position.y = -0.40;
+                forearm.castShadow = true;
+                pivot.add(forearm);
+
+                const hand = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.072, 0.052), skinMat);
+                hand.position.y = -0.53;
+                pivot.add(hand);
+
+                return pivot;
+            }
+
+            aartiObj.leftArmPivot = buildArm(-1);
+            aartiObj.rightArmPivot = buildArm(1);
+            root.add(aartiObj.leftArmPivot);
+            root.add(aartiObj.rightArmPivot);
+
+            function buildLeg(side) {
+                const pivot = new THREE.Group();
+                pivot.position.set(side * 0.10, 0.58, 0);
+
+                const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.080, 0.066, 0.28, 16), khakiPantsMat);
+                thigh.position.y = -0.13;
+                thigh.castShadow = true;
+                pivot.add(thigh);
+
+                const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.052, 0.24, 16), khakiPantsMat);
+                calf.position.y = -0.37;
+                calf.castShadow = true;
+                pivot.add(calf);
+
+                const sneaker = new THREE.Mesh(new THREE.BoxGeometry(0.094, 0.058, 0.195), creamSneakerMat);
+                sneaker.position.set(0, -0.53, 0.036);
+                sneaker.castShadow = true;
+                pivot.add(sneaker);
+
+                const sole = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.022, 0.202), sneakerSoleMat);
+                sole.position.set(0, -0.57, 0.036);
+                pivot.add(sole);
+
+                return pivot;
+            }
+
+            aartiObj.leftLegPivot = buildLeg(-1);
+            aartiObj.rightLegPivot = buildLeg(1);
+            root.add(aartiObj.leftLegPivot);
+            root.add(aartiObj.rightLegPivot);
+        }
+
+        function createAlokFaceTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+
+            const baseGrad = ctx.createRadialGradient(256, 240, 45, 256, 256, 260);
+            baseGrad.addColorStop(0, '#e3ad87');
+            baseGrad.addColorStop(0.6, '#d3976f');
+            baseGrad.addColorStop(1, '#ba7c55');
+            ctx.fillStyle = baseGrad;
+            ctx.fillRect(0, 0, 512, 512);
+
+            [-1, 1].forEach(side => {
+                const ex = 256 + side * 56;
+                const ey = 224;
+                ctx.fillStyle = '#181210';
+                ctx.beginPath();
+                ctx.moveTo(ex - side * 30, ey - 8);
+                ctx.quadraticCurveTo(ex, ey - 18, ex + side * 32, ey - 6);
+                ctx.quadraticCurveTo(ex, ey - 10, ex - side * 30, ey - 2);
+                ctx.closePath();
+                ctx.fill();
+            });
+
+            ctx.fillStyle = 'rgba(26, 18, 14, 0.72)';
+            ctx.beginPath();
+            ctx.moveTo(218, 308);
+            ctx.quadraticCurveTo(256, 296, 294, 308);
+            ctx.quadraticCurveTo(256, 305, 218, 308);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.ellipse(256, 352, 22, 11, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#7c3f34';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(226, 322);
+            ctx.quadraticCurveTo(256, 332, 286, 322);
+            ctx.stroke();
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.encoding = THREE.sRGBEncoding;
+            return tex;
+        }
+
+        function createAlokCharacter() {
+            const root = new THREE.Group();
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xd89f78, roughness: 0.52 });
+            const alokFaceMat = new THREE.MeshStandardMaterial({ map: createAlokFaceTexture(), roughness: 0.48 });
+
+            const trenchCoatMat = new THREE.MeshStandardMaterial({ map: createFabricTexture('#2c3034', '#1d2024'), roughness: 0.68 });
+            const blackTeeMat = new THREE.MeshStandardMaterial({ color: 0x141618, roughness: 0.85 });
+            const cargoPantsMat = new THREE.MeshStandardMaterial({ map: createFabricTexture('#3a3e42', '#26292c'), roughness: 0.76 });
+            const sneakerBlackMat = new THREE.MeshStandardMaterial({ color: 0x1a1c1e, roughness: 0.55 });
+            const sneakerSoleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 });
+
+            const tacticalSuitMat = new THREE.MeshStandardMaterial({ map: createFabricTexture('#1c2226', '#0e1316'), roughness: 0.48, metalness: 0.2 });
+            const cyanTrimMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.85 });
+
+            const torsoGroup = new THREE.Group();
+            root.add(torsoGroup);
+
+            const innerTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.175, 0.66, 20), blackTeeMat);
+            innerTorso.scale.set(1.12, 1.0, 0.82);
+            innerTorso.position.y = 1.02;
+            innerTorso.castShadow = true;
+            torsoGroup.add(innerTorso);
+
+            const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.18, 0.22, 20), cargoPantsMat);
+            pelvis.scale.set(1.12, 1.0, 0.84);
+            pelvis.position.y = 0.64;
+            torsoGroup.add(pelvis);
+
+            const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.085, 0.18, 16), skinMat);
+            neck.position.y = 1.42;
+            torsoGroup.add(neck);
+
+            const casualParts = [];
+            [-1, 1].forEach(side => {
+                const coatFront = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.92, 0.28), trenchCoatMat);
+                coatFront.position.set(side * 0.142, 0.92, 0.01);
+                coatFront.rotation.y = side * -0.12;
+                coatFront.castShadow = true;
+                torsoGroup.add(coatFront);
+                casualParts.push(coatFront);
+
+                const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.22, 0.03), trenchCoatMat);
+                lapel.position.set(side * 0.095, 1.28, 0.145);
+                lapel.rotation.z = side * -0.22;
+                torsoGroup.add(lapel);
+                casualParts.push(lapel);
+            });
+
+            const coatBack = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.225, 0.255, 0.94, 20, 1, false, Math.PI * 0.62, Math.PI * 0.76),
+                trenchCoatMat
+            );
+            coatBack.scale.set(1.12, 1.0, 0.88);
+            coatBack.position.set(0, 0.91, -0.02);
+            coatBack.castShadow = true;
+            torsoGroup.add(coatBack);
+            casualParts.push(coatBack);
+
+            const tacticalParts = [];
+            const tacChest = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.19, 0.68, 20), tacticalSuitMat);
+            tacChest.scale.set(1.14, 1.0, 0.86);
+            tacChest.position.y = 1.02;
+            tacChest.visible = false;
+            torsoGroup.add(tacChest);
+            tacticalParts.push(tacChest);
+
+            [-0.14, 0.14].forEach(cx => {
+                const neonStrip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.014, 0.02), cyanTrimMat);
+                neonStrip.position.set(cx, 1.14, 0.185);
+                neonStrip.rotation.z = cx > 0 ? 0.3 : -0.3;
+                neonStrip.visible = false;
+                torsoGroup.add(neonStrip);
+                tacticalParts.push(neonStrip);
+            });
+
+            const headGroup = new THREE.Group();
+            headGroup.position.y = 1.64;
+            root.add(headGroup);
+
+            const headGeo = new THREE.SphereGeometry(0.21, 36, 36);
+            const aPos = headGeo.attributes.position;
+            const aUv = headGeo.attributes.uv;
+            for (let i = 0; i < aPos.count; i++) {
+                let x = aPos.getX(i);
+                let y = aPos.getY(i);
+                let z = aPos.getZ(i);
+                if (z > 0.04) {
+                    const fr = (z - 0.04) / 0.17;
+                    z -= fr * fr * 0.038;
+                }
+                if (y < -0.02) {
+                    const dy = (-0.02 - y) / 0.19;
+                    x *= Math.max(0.54, 1 - Math.pow(dy, 1.35) * 0.38);
+                }
+                x *= 0.89;
+                aPos.setXYZ(i, x, y, z);
+                aUv.setXY(i, Math.max(0.01, Math.min(0.99, 0.5 + x / 0.40)), Math.max(0.01, Math.min(0.99, 0.5 + y / 0.44)));
+            }
+            headGeo.computeVertexNormals();
+            const head = new THREE.Mesh(headGeo, alokFaceMat);
+            head.castShadow = true;
+            headGroup.add(head);
+
+            const aEyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const aEyeIris = new THREE.MeshStandardMaterial({ color: 0x2b180e, roughness: 0.25 });
+            [-1, 1].forEach(side => {
+                const eg = new THREE.Group();
+                eg.position.set(side * 0.068, 0.012, 0.168);
+                eg.rotation.y = side * 0.2;
+                headGroup.add(eg);
+
+                const sc = new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 12), aEyeWhite);
+                sc.scale.set(1.2, 0.78, 0.22);
+                eg.add(sc);
+
+                const ir = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 12), aEyeIris);
+                ir.scale.set(1, 1, 0.28);
+                ir.position.z = 0.004;
+                eg.add(ir);
+
+                const cl = new THREE.Mesh(new THREE.SphereGeometry(0.004, 8, 8), aEyeWhite);
+                cl.position.set(-0.005, 0.005, 0.007);
+                eg.add(cl);
+            });
+
+            const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.052, 10), skinMat);
+            nose.position.set(0, -0.014, 0.178);
+            nose.rotation.x = 0.24;
+            headGroup.add(nose);
+
+            const glassFrameMat = new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.58, roughness: 0.15 });
+            const glassLensMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.14, roughness: 0.05 });
+
+            [-1, 1].forEach(side => {
+                const rim = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.0055, 8, 20), glassFrameMat);
+                rim.scale.set(1.18, 0.92, 1);
+                rim.position.set(side * 0.068, 0.012, 0.194);
+                rim.rotation.y = side * 0.14;
+                headGroup.add(rim);
+
+                const lens = new THREE.Mesh(new THREE.CircleGeometry(0.042, 20), glassLensMat);
+                lens.scale.set(1.18, 0.92, 1);
+                lens.position.set(side * 0.068, 0.012, 0.193);
+                lens.rotation.y = side * 0.14;
+                headGroup.add(lens);
+
+                const templeArm = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.006, 0.16), glassFrameMat);
+                templeArm.position.set(side * 0.122, 0.014, 0.11);
+                headGroup.add(templeArm);
+            });
+
+            const glassBridge = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.006, 0.008), glassFrameMat);
+            glassBridge.position.set(0, 0.016, 0.198);
+            headGroup.add(glassBridge);
+
+            const curlMat = new THREE.MeshStandardMaterial({ color: 0x161210, roughness: 0.72 });
+            const hairBase = new THREE.Mesh(new THREE.SphereGeometry(0.222, 24, 24, 0, Math.PI * 2, 0, Math.PI * 0.65), curlMat);
+            hairBase.rotation.x = -0.25;
+            hairBase.position.set(0, 0.025, -0.015);
+            headGroup.add(hairBase);
+
+            const curlCoords = [
+                [0, 0.21, 0.04, 0.075], [-0.09, 0.19, 0.06, 0.07], [0.09, 0.19, 0.06, 0.07],
+                [-0.14, 0.14, 0.04, 0.068], [0.14, 0.14, 0.04, 0.068], [-0.05, 0.17, 0.13, 0.062],
+                [0.05, 0.17, 0.13, 0.062], [0, 0.15, 0.15, 0.058], [-0.16, 0.08, -0.04, 0.072],
+                [0.16, 0.08, -0.04, 0.072], [0, 0.16, -0.14, 0.082], [-0.11, 0.12, -0.13, 0.076],
+                [0.11, 0.12, -0.13, 0.076]
+            ];
+            curlCoords.forEach(([cx, cy, cz, cr]) => {
+                const puff = new THREE.Mesh(new THREE.SphereGeometry(cr, 12, 12), curlMat);
+                puff.position.set(cx, cy, cz);
+                puff.castShadow = true;
+                headGroup.add(puff);
+            });
+
+            function buildAlokArm(side) {
+                const pivot = new THREE.Group();
+                pivot.position.set(side * 0.255, 1.32, 0);
+
+                const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.066, 14, 14), trenchCoatMat);
+                pivot.add(shoulder);
+
+                const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.054, 0.28, 14), trenchCoatMat);
+                upperArm.position.y = -0.14;
+                upperArm.castShadow = true;
+                pivot.add(upperArm);
+
+                const lowerArm = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.044, 0.25, 14), trenchCoatMat);
+                lowerArm.position.y = -0.38;
+                lowerArm.castShadow = true;
+                pivot.add(lowerArm);
+
+                const hand = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.082, 0.062), skinMat);
+                hand.position.y = -0.53;
+                pivot.add(hand);
+
+                return pivot;
+            }
+
+            const leftArmPivot = buildAlokArm(-1);
+            const rightArmPivot = buildAlokArm(1);
+            root.add(leftArmPivot);
+            root.add(rightArmPivot);
+
+            // Held Gift Attachments on Alok's Right Hand
+            const heldRose = new THREE.Group();
+            heldRose.position.set(0, -0.54, 0.06);
+            heldRose.rotation.x = 0.6;
+            heldRose.visible = false;
+            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.26, 6), new THREE.MeshStandardMaterial({ color: 0x15803d }));
+            heldRose.add(stem);
+            const bud = new THREE.Mesh(new THREE.DodecahedronGeometry(0.045, 1), new THREE.MeshStandardMaterial({ color: 0xe11d48 }));
+            bud.position.y = 0.14;
+            heldRose.add(bud);
+            rightArmPivot.add(heldRose);
+
+            const heldTeddy = new THREE.Group();
+            heldTeddy.position.set(0, -0.52, 0.08);
+            heldTeddy.visible = false;
+            const tMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85 });
+            const tBody = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), tMat);
+            heldTeddy.add(tBody);
+            const tHead = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 12), tMat);
+            tHead.position.y = 0.11;
+            heldTeddy.add(tHead);
+            [-0.045, 0.045].forEach(ex => {
+                const ear = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), tMat);
+                ear.position.set(ex, 0.16, 0);
+                heldTeddy.add(ear);
+            });
+            rightArmPivot.add(heldTeddy);
+
+            const heldChoco = new THREE.Mesh(
+                new THREE.BoxGeometry(0.14, 0.04, 0.14),
+                new THREE.MeshStandardMaterial({ color: 0xbe123c, roughness: 0.4 })
+            );
+            heldChoco.position.set(0, -0.54, 0.07);
+            heldChoco.visible = false;
+            rightArmPivot.add(heldChoco);
+
+            function buildAlokLeg(side) {
+                const pivot = new THREE.Group();
+                pivot.position.set(side * 0.112, 0.62, 0);
+
+                const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.072, 0.30, 14), cargoPantsMat);
+                thigh.position.y = -0.14;
+                thigh.castShadow = true;
+                pivot.add(thigh);
+
+                const cargoPocket = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.11, 0.085), cargoPantsMat);
+                cargoPocket.position.set(side * 0.078, -0.16, 0);
+                pivot.add(cargoPocket);
+
+                const calf = new THREE.Mesh(new THREE.CylinderGeometry(0.070, 0.056, 0.24, 14), cargoPantsMat);
+                calf.position.y = -0.38;
+                calf.castShadow = true;
+                pivot.add(calf);
+
+                const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.068, 0.22), sneakerBlackMat);
+                shoe.position.set(0, -0.53, 0.042);
+                shoe.castShadow = true;
+                pivot.add(shoe);
+
+                const sole = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.024, 0.228), sneakerSoleMat);
+                sole.position.set(0, -0.57, 0.042);
+                pivot.add(sole);
+
+                return pivot;
+            }
+
+            const leftLegPivot = buildAlokLeg(-1);
+            const rightLegPivot = buildAlokLeg(1);
+            root.add(leftLegPivot);
+            root.add(rightLegPivot);
+
+            const dizzyGroup = new THREE.Group();
+            dizzyGroup.position.set(0, 1.98, 0);
+            dizzyGroup.visible = false;
+            root.add(dizzyGroup);
+            const starMat = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+            for (let s = 0; s < 3; s++) {
+                const ang = (s / 3) * Math.PI * 2;
+                const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.045, 0), starMat);
+                star.position.set(Math.cos(ang) * 0.22, 0, Math.sin(ang) * 0.22);
+                dizzyGroup.add(star);
+            }
+
+            return {
+                root,
+                headGroup,
+                leftArmPivot,
+                rightArmPivot,
+                leftLegPivot,
+                rightLegPivot,
+                dizzyGroup,
+                casualParts,
+                tacticalParts,
+                heldRose,
+                heldTeddy,
+                heldChoco
+            };
+        }
+
+        // --- BUILD VEHICLES: MATTE OLIVE SCOOTY & DARK FOREST BICYCLE ---
+        function createScooty() {
+            const root = new THREE.Group();
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3b5949, roughness: 0.35, metalness: 0.25 });
+            const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e2421, roughness: 0.7 });
+            const seatMat = new THREE.MeshStandardMaterial({ color: 0x2a1f1a, roughness: 0.6 });
+            const chromeMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.2 });
+            const tireMat = new THREE.MeshStandardMaterial({ color: 0x141716, roughness: 0.85 });
+
+            const floor = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 0.85), trimMat);
+            floor.position.set(0, 0.28, 0.05);
+            floor.castShadow = true;
+            root.add(floor);
+
+            const rearBody = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.36, 0.88), bodyMat);
+            rearBody.position.set(0, 0.50, -0.36);
+            rearBody.castShadow = true;
+            root.add(rearBody);
+
+            const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.86), seatMat);
+            seat.position.set(0, 0.74, -0.34);
+            seat.castShadow = true;
+            root.add(seat);
+
+            const grabBar = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.022, 8, 16, Math.PI), chromeMat);
+            grabBar.position.set(0, 0.82, -0.78);
+            grabBar.rotation.x = -0.35;
+            root.add(grabBar);
+
+            const frontApron = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.68, 0.26), bodyMat);
+            frontApron.position.set(0, 0.62, 0.48);
+            frontApron.rotation.x = -0.22;
+            frontApron.castShadow = true;
+            root.add(frontApron);
+
+            const handleGroup = new THREE.Group();
+            handleGroup.position.set(0, 1.02, 0.42);
+            root.add(handleGroup);
+
+            const cowl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.22), bodyMat);
+            handleGroup.add(cowl);
+
+            const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.72, 12), chromeMat);
+            bar.rotation.z = Math.PI / 2;
+            handleGroup.add(bar);
+
+            [-0.34, 0.34].forEach(gx => {
+                const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.13, 12), trimMat);
+                grip.rotation.z = Math.PI / 2;
+                grip.position.x = gx;
+                handleGroup.add(grip);
+
+                const mirrorStem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 8), chromeMat);
+                mirrorStem.position.set(gx * 0.75, 0.11, 0.02);
+                mirrorStem.rotation.z = gx > 0 ? -0.3 : 0.3;
+                handleGroup.add(mirrorStem);
+
+                const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.065, 0.02), trimMat);
+                mirror.position.set(gx * 0.88, 0.19, 0.02);
+                handleGroup.add(mirror);
+            });
+
+            const headlight = new THREE.Mesh(new THREE.CircleGeometry(0.075, 16), new THREE.MeshBasicMaterial({ color: 0xfef3c7 }));
+            headlight.position.set(0, 0, 0.115);
+            handleGroup.add(headlight);
+
+            const headSpot = new THREE.SpotLight(0xfde68a, 1.4, 24, Math.PI * 0.22, 0.45);
+            headSpot.position.set(0, 0, 0.14);
+            headSpot.target.position.set(0, -0.45, 6);
+            handleGroup.add(headSpot);
+            handleGroup.add(headSpot.target);
+
+            const taillight = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.07, 0.03), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+            taillight.position.set(0, 0.58, -0.81);
+            root.add(taillight);
+
+            function makeWheel(zPos) {
+                const wg = new THREE.Group();
+                wg.position.set(0, 0.22, zPos);
+                const tire = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.055, 12, 24), tireMat);
+                tire.rotation.y = Math.PI / 2;
+                tire.castShadow = true;
+                wg.add(tire);
+                const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 16), chromeMat);
+                rim.rotation.z = Math.PI / 2;
+                wg.add(rim);
+                root.add(wg);
+                return wg;
+            }
+
+            const frontWheel = makeWheel(0.56);
+            const rearWheel = makeWheel(-0.56);
+
+            return { root, handleGroup, frontWheel, rearWheel, headSpot };
+        }
+
+        function createBicycle() {
+            const root = new THREE.Group();
+            const frameMat = new THREE.MeshStandardMaterial({ color: 0x284b3e, metalness: 0.55, roughness: 0.35 });
+            const chromeMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.85, roughness: 0.25 });
+            const tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 });
+            const seatMat = new THREE.MeshStandardMaterial({ color: 0x3f2a1d, roughness: 0.65 });
+
+            function makeTube(p1, p2, rad = 0.022, mat = frameMat) {
+                const v1 = new THREE.Vector3(...p1);
+                const v2 = new THREE.Vector3(...p2);
+                const dist = v1.distanceTo(v2);
+                const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, dist, 10), mat);
+                mesh.position.copy(v1).add(v2).multiplyScalar(0.5);
+                mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v2.clone().sub(v1).normalize());
+                mesh.castShadow = true;
+                root.add(mesh);
+                return mesh;
+            }
+
+            makeTube([0, 0.36, -0.05], [0, 0.78, -0.22]);
+            makeTube([0, 0.76, -0.22], [0, 0.78, 0.36]);
+            makeTube([0, 0.36, -0.05], [0, 0.74, 0.36]);
+            makeTube([0, 0.36, -0.05], [0, 0.35, -0.56], 0.016);
+            makeTube([0, 0.75, -0.22], [0, 0.35, -0.56], 0.016);
+            makeTube([0, 0.84, 0.36], [0, 0.35, 0.56], 0.018);
+
+            const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.26), seatMat);
+            saddle.position.set(0, 0.82, -0.23);
+            root.add(saddle);
+
+            const carrier = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.36), chromeMat);
+            carrier.position.set(0, 0.72, -0.54);
+            root.add(carrier);
+            makeTube([0, 0.70, -0.66], [0, 0.35, -0.56], 0.012, chromeMat);
+
+            const handleGroup = new THREE.Group();
+            handleGroup.position.set(0, 0.92, 0.35);
+            root.add(handleGroup);
+            const hBar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.62, 10), chromeMat);
+            hBar.rotation.z = Math.PI / 2;
+            handleGroup.add(hBar);
+
+            const pedalGroup = new THREE.Group();
+            pedalGroup.position.set(0, 0.36, -0.05);
+            root.add(pedalGroup);
+            const crank = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.02, 0.02), chromeMat);
+            pedalGroup.add(crank);
+
+            function makeBikeWheel(zPos) {
+                const wg = new THREE.Group();
+                wg.position.set(0, 0.35, zPos);
+                const tire = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.032, 10, 28), tireMat);
+                tire.rotation.y = Math.PI / 2;
+                tire.castShadow = true;
+                wg.add(tire);
+                const rim = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.012, 8, 28), chromeMat);
+                rim.rotation.y = Math.PI / 2;
+                wg.add(rim);
+                for (let sp = 0; sp < 6; sp++) {
+                    const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.58, 6), chromeMat);
+                    spoke.rotation.x = (sp / 6) * Math.PI;
+                    wg.add(spoke);
+                }
+                root.add(wg);
+                return wg;
+            }
+
+            const frontWheel = makeBikeWheel(0.56);
+            const rearWheel = makeBikeWheel(-0.56);
+
+            return { root, handleGroup, frontWheel, rearWheel, pedalGroup };
+        }
+
+        // --- BUILD NATURAL PARK ENVIRONMENT & 6 ACTIVITY SPOTS ---
+        const lamps = [];
+        const fireflies = [];
+        let waterMesh = null;
+
+        function buildParkEnvironment() {
+            const groundGeo = new THREE.CircleGeometry(135, 64);
+            const groundMat = new THREE.MeshStandardMaterial({
+                map: createFabricTexture('#477b3b', '#294f2b'),
+                roughness: 0.98
+            });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // Winding Asphalt Loop & Bench Path
+            const roadMat = new THREE.MeshStandardMaterial({ color: 0x262b2c, roughness: 0.82 });
+            const mainLoop = new THREE.Mesh(new THREE.RingGeometry(19, 24.5, 64), roadMat);
+            mainLoop.rotation.x = -Math.PI / 2;
+            mainLoop.position.y = 0.015;
+            mainLoop.receiveShadow = true;
+            scene.add(mainLoop);
+
+            const benchPath = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 24), roadMat);
+            benchPath.rotation.x = -Math.PI / 2;
+            benchPath.rotation.z = Math.PI * 0.25;
+            benchPath.position.set(-14, 0.016, -10);
+            benchPath.receiveShadow = true;
+            scene.add(benchPath);
+
+            // Reflective Lake / Pond
+            const waterGeo = new THREE.CircleGeometry(14, 48);
+            const waterMat = new THREE.MeshStandardMaterial({
+                color: 0x3c8b83,
+                roughness: 0.22,
+                metalness: 0.18
+            });
+            waterMesh = new THREE.Mesh(waterGeo, waterMat);
+            waterMesh.rotation.x = -Math.PI / 2;
+            waterMesh.position.set(state.pondCenter.x, 0.03, state.pondCenter.z);
+            scene.add(waterMesh);
+
+            const pondRim = new THREE.Mesh(
+                new THREE.RingGeometry(13.8, 14.7, 48),
+                new THREE.MeshStandardMaterial({ color: 0x3b423f, roughness: 0.9 })
+            );
+            pondRim.rotation.x = -Math.PI / 2;
+            pondRim.position.set(state.pondCenter.x, 0.04, state.pondCenter.z);
+            scene.add(pondRim);
+
+            // Wooden Lakeside Bench
+            const benchGroup = new THREE.Group();
+            benchGroup.position.copy(state.benchPos);
+            benchGroup.rotation.y = state.benchHeading;
+            scene.add(benchGroup);
+
+            const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.72 });
+            const ironMat = new THREE.MeshStandardMaterial({ color: 0x1c1f21, metalness: 0.6, roughness: 0.4 });
+
+            const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.09, 0.62), woodMat);
+            benchSeat.position.y = 0.46;
+            benchSeat.castShadow = true;
+            benchGroup.add(benchSeat);
+
+            const benchBack = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.52, 0.08), woodMat);
+            benchBack.position.set(0, 0.76, -0.27);
+            benchBack.rotation.x = -0.18;
+            benchBack.castShadow = true;
+            benchGroup.add(benchBack);
+
+            [-0.88, 0.88].forEach(lx => {
+                const leg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.46, 0.58), ironMat);
+                leg.position.set(lx, 0.23, 0);
+                benchGroup.add(leg);
+            });
+
+            // Vintage Streetlamps
+            const lampCoords = [[-16, -12], [-22, -17], [15, 14], [-14, 18], [21, -8], [0, -22], [18, 8]];
+            const poleMat = new THREE.MeshStandardMaterial({ color: 0x1c2220, metalness: 0.6, roughness: 0.4 });
+            const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
+
+            lampCoords.forEach(([lx, lz], idx) => {
+                const lg = new THREE.Group();
+                lg.position.set(lx, 0, lz);
+                scene.add(lg);
+
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.10, 4.2, 10), poleMat);
+                pole.position.y = 2.1;
+                pole.castShadow = true;
+                lg.add(pole);
+
+                const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), bulbMat);
+                lantern.position.y = 4.35;
+                lg.add(lantern);
+
+                if (idx < 4) {
+                    const ptLight = new THREE.PointLight(0xf59e0b, 1.35, 18);
+                    ptLight.position.y = 4.2;
+                    lg.add(ptLight);
+                    lamps.push(ptLight);
+                }
+            });
+
+            // Cozy Momos & Chai Stall
+            const stallGroup = new THREE.Group();
+            stallGroup.position.copy(state.stallPos);
+            stallGroup.rotation.y = -Math.PI * 0.3;
+            scene.add(stallGroup);
+
+            const counter = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.05, 1.2), woodMat);
+            counter.position.y = 0.525;
+            counter.castShadow = true;
+            stallGroup.add(counter);
+
+            const canopy = new THREE.Mesh(
+                new THREE.ConeGeometry(2.2, 0.9, 4),
+                new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.7 })
+            );
+            canopy.position.y = 2.65;
+            canopy.rotation.y = Math.PI / 4;
+            stallGroup.add(canopy);
+
+            [[-1.25, -0.5], [1.25, -0.5], [-1.25, 0.5], [1.25, 0.5]].forEach(([px, pz]) => {
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.3, 8), woodMat);
+                post.position.set(px, 1.15, pz);
+                stallGroup.add(post);
+            });
+
+            // Pine & Oak Trees around the Park
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x2e2118, roughness: 0.9 });
+            const pineMat = new THREE.MeshStandardMaterial({ color: 0x172b20, roughness: 0.85 });
+            const oakMat = new THREE.MeshStandardMaterial({ color: 0x223b28, roughness: 0.85 });
+
+            for (let i = 0; i < 65; i++) {
+                const angle = (i / 65) * Math.PI * 2 + (i % 3) * 0.12;
+                const radius = 27 + (i * 7 % 55);
+                const tx = Math.cos(angle) * radius;
+                const tz = Math.sin(angle) * radius;
+
+                if (Math.hypot(tx - state.pondCenter.x, tz - state.pondCenter.z) < 17) continue;
+                if (Math.hypot(tx - state.benchPos.x, tz - state.benchPos.z) < 6) continue;
+
+                const tree = new THREE.Group();
+                tree.position.set(tx, 0, tz);
+                const scale = 0.85 + (i % 5) * 0.18;
+                tree.scale.setScalar(scale);
+
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 2.6, 8), trunkMat);
+                trunk.position.y = 1.3;
+                trunk.castShadow = true;
+                tree.add(trunk);
+
+                if (i % 2 === 0) {
+                    for (let tier = 0; tier < 3; tier++) {
+                        const cone = new THREE.Mesh(new THREE.ConeGeometry(1.7 - tier * 0.35, 2.4, 8), pineMat);
+                        cone.position.y = 2.8 + tier * 1.35;
+                        cone.castShadow = true;
+                        tree.add(cone);
+                    }
+                } else {
+                    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.9, 1), oakMat);
+                    crown.position.y = 3.6;
+                    crown.castShadow = true;
+                    tree.add(crown);
+                }
+                scene.add(tree);
+            }
+
+            // Fireflies
+            const ffGeo = new THREE.SphereGeometry(0.045, 6, 6);
+            const ffMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+            for (let f = 0; f < 45; f++) {
+                const ff = new THREE.Mesh(ffGeo, ffMat);
+                ff.position.set(
+                    (Math.random() - 0.5) * 75,
+                    0.8 + Math.random() * 2.8,
+                    (Math.random() - 0.5) * 75
+                );
+                ff.userData = {
+                    baseX: ff.position.x,
+                    baseY: ff.position.y,
+                    baseZ: ff.position.z,
+                    phase: Math.random() * Math.PI * 2
+                };
+                scene.add(ff);
+                fireflies.push(ff);
+            }
+
+            // --- 1. PICNIC DATE MEADOW SPOT (SE Meadow) ---
+            const picnicGroup = new THREE.Group();
+            picnicGroup.position.copy(state.picnicPos);
+            scene.add(picnicGroup);
+
+            const blanketCanvas = document.createElement('canvas');
+            blanketCanvas.width = 256;
+            blanketCanvas.height = 256;
+            const bCtx = blanketCanvas.getContext('2d');
+            for (let y = 0; y < 8; y++) {
+                for (let x = 0; x < 8; x++) {
+                    bCtx.fillStyle = (x + y) % 2 === 0 ? '#e11d48' : '#fff1f2';
+                    bCtx.fillRect(x * 32, y * 32, 32, 32);
+                }
+            }
+            const blanketTex = new THREE.CanvasTexture(blanketCanvas);
+            const blanket = new THREE.Mesh(
+                new THREE.BoxGeometry(3.2, 0.03, 3.2),
+                new THREE.MeshStandardMaterial({ map: blanketTex, roughness: 0.85 })
+            );
+            blanket.position.y = 0.025;
+            blanket.receiveShadow = true;
+            picnicGroup.add(blanket);
+
+            const basketMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.75 });
+            const basket = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.34, 0.38), basketMat);
+            basket.position.set(0, 0.2, -0.55);
+            basket.castShadow = true;
+            picnicGroup.add(basket);
+
+            const plateMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+            [-0.25, 0.25].forEach(px => {
+                const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.03, 16), plateMat);
+                plate.position.set(px, 0.055, 0.15);
+                picnicGroup.add(plate);
+            });
+            const cake = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.14, 0.14, 0.12, 16),
+                new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.5 })
+            );
+            cake.position.set(0, 0.1, -0.08);
+            picnicGroup.add(cake);
+
+            // --- 2. BOATING PIER (East Shore of Pond) ---
+            const dockGroup = new THREE.Group();
+            dockGroup.position.copy(state.dockPos);
+            scene.add(dockGroup);
+
+            const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.14, 1.8), woodMat);
+            pierDeck.position.set(-1.2, 0.22, 0);
+            pierDeck.castShadow = true;
+            pierDeck.receiveShadow = true;
+            dockGroup.add(pierDeck);
+
+            [[-2.8, -0.75], [-2.8, 0.75], [-1.0, -0.75], [-1.0, 0.75]].forEach(([px, pz]) => {
+                const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.7, 8), woodMat);
+                piling.position.set(px, 0.25, pz);
+                dockGroup.add(piling);
+            });
+
+            // --- 3. PHOTO MODE FLORAL HEART ARCHWAY (North Loop) ---
+            const archGroup = new THREE.Group();
+            archGroup.position.copy(state.photoArchPos);
+            scene.add(archGroup);
+
+            const archMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.5 });
+            const archRing = new THREE.Mesh(new THREE.TorusGeometry(1.65, 0.11, 12, 32, Math.PI), archMat);
+            archRing.position.y = 1.65;
+            archRing.castShadow = true;
+            archGroup.add(archRing);
+
+            [-1.65, 1.65].forEach(ax => {
+                const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.65, 12), archMat);
+                pillar.position.set(ax, 0.825, 0);
+                pillar.castShadow = true;
+                archGroup.add(pillar);
+            });
+
+            const roseBlossomMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x881337, emissiveIntensity: 0.2 });
+            for (let f = 0; f <= 16; f++) {
+                const ang = (f / 16) * Math.PI;
+                const blossom = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 1), roseBlossomMat);
+                blossom.position.set(Math.cos(ang) * 1.65, 1.65 + Math.sin(ang) * 1.65, 0.08);
+                archGroup.add(blossom);
+            }
+
+            // --- 4. LANTERN NIGHT GROVE TERRACE (East Meadow) ---
+            const groveGroup = new THREE.Group();
+            groveGroup.position.copy(state.lanternGrovePos);
+            scene.add(groveGroup);
+
+            const stonePad = new THREE.Mesh(
+                new THREE.CylinderGeometry(2.6, 2.8, 0.12, 24),
+                new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 })
+            );
+            stonePad.position.y = 0.06;
+            stonePad.receiveShadow = true;
+            groveGroup.add(stonePad);
+
+            const lanternPedestal = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.28, 0.36, 1.05, 12),
+                new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 })
+            );
+            lanternPedestal.position.set(0, 0.58, -1.6);
+            groveGroup.add(lanternPedestal);
+
+            const sampleLantern = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.26, 0.20, 0.45, 12),
+                new THREE.MeshBasicMaterial({ color: 0xfb923c })
+            );
+            sampleLantern.position.set(0, 1.38, -1.6);
+            groveGroup.add(sampleLantern);
+
+            // --- 5. GIFT KIOSK CART (SW Meadow) ---
+            const giftGroup = new THREE.Group();
+            giftGroup.position.copy(state.giftCartPos);
+            giftGroup.rotation.y = Math.PI * 0.25;
+            scene.add(giftGroup);
+
+            const cartBase = new THREE.Mesh(
+                new THREE.BoxGeometry(2.2, 0.95, 1.1),
+                new THREE.MeshStandardMaterial({ color: 0x9f1239, roughness: 0.6 })
+            );
+            cartBase.position.y = 0.48;
+            cartBase.castShadow = true;
+            giftGroup.add(cartBase);
+
+            const cartTop = new THREE.Mesh(
+                new THREE.ConeGeometry(1.75, 0.75, 4),
+                new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 })
+            );
+            cartTop.position.y = 2.35;
+            cartTop.rotation.y = Math.PI / 4;
+            giftGroup.add(cartTop);
+
+            [[-0.95, -0.45], [0.95, -0.45], [-0.95, 0.45], [0.95, 0.45]].forEach(([gx, gz]) => {
+                const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.05, 8), woodMat);
+                post.position.set(gx, 1.02, gz);
+                giftGroup.add(post);
+            });
+
+            [[-0.5, 0xef4444], [0, 0xf59e0b], [0.5, 0xec4899]].forEach(([bx, col]) => {
+                const gBox = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.28, 0.24, 0.28),
+                    new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 })
+                );
+                gBox.position.set(bx, 1.08, 0);
+                giftGroup.add(gBox);
+            });
+
+            // --- 6. COZY TV & SOFA LOUNGE PAVILION (NE Park) ---
+            const tvRoomGroup = new THREE.Group();
+            tvRoomGroup.position.copy(state.tvRoomPos);
+            scene.add(tvRoomGroup);
+
+            const floorWoodMat = new THREE.MeshStandardMaterial({ color: 0x4a2e1b, roughness: 0.65 });
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x262329, roughness: 0.8 });
+            const rugMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.9 });
+            const sofaMat = new THREE.MeshStandardMaterial({ color: 0x3b2f4a, roughness: 0.75 });
+            const cushionMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.7 });
+
+            // Wooden Floor Platform & Rug
+            const roomFloor = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.14, 5.8), floorWoodMat);
+            roomFloor.position.y = 0.07;
+            roomFloor.receiveShadow = true;
+            tvRoomGroup.add(roomFloor);
+
+            const rug = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.03, 3.2), rugMat);
+            rug.position.set(0, 0.155, 0.2);
+            rug.receiveShadow = true;
+            tvRoomGroup.add(rug);
+
+            // Back & Side Cozy Lounge Walls + Open Beam Roof
+            const backWall = new THREE.Mesh(new THREE.BoxGeometry(6.4, 3.1, 0.18), wallMat);
+            backWall.position.set(0, 1.62, -2.8);
+            backWall.castShadow = true;
+            backWall.receiveShadow = true;
+            tvRoomGroup.add(backWall);
+
+            [-3.1, 3.1].forEach(wx => {
+                const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.1, 5.8), wallMat);
+                sideWall.position.set(wx, 1.62, 0);
+                sideWall.castShadow = true;
+                tvRoomGroup.add(sideWall);
+            });
+
+            const roofSlab = new THREE.Mesh(new THREE.BoxGeometry(6.7, 0.18, 6.1), floorWoodMat);
+            roofSlab.position.set(0, 3.22, 0);
+            roofSlab.castShadow = true;
+            tvRoomGroup.add(roofSlab);
+
+            // Warm Ceiling Pendant Light inside TV Room
+            const roomLampBulb = new THREE.Mesh(
+                new THREE.SphereGeometry(0.18, 12, 12),
+                new THREE.MeshBasicMaterial({ color: 0xfde68a })
+            );
+            roomLampBulb.position.set(0, 2.85, 0);
+            tvRoomGroup.add(roomLampBulb);
+
+            const roomLight = new THREE.PointLight(0xffedd5, 1.4, 11);
+            roomLight.position.set(0, 2.75, 0);
+            tvRoomGroup.add(roomLight);
+
+            // Plush Sofa Facing the TV (at z = +1.35 facing -Z toward TV at z = -2.55)
+            const sofaGroup = new THREE.Group();
+            sofaGroup.position.set(0, 0.14, 1.35);
+            sofaGroup.rotation.y = Math.PI;
+            tvRoomGroup.add(sofaGroup);
+
+            const sofaBase = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.44, 0.92), sofaMat);
+            sofaBase.position.y = 0.22;
+            sofaBase.castShadow = true;
+            sofaGroup.add(sofaBase);
+
+            const sofaBack = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.65, 0.24), sofaMat);
+            sofaBack.position.set(0, 0.68, -0.34);
+            sofaBack.castShadow = true;
+            sofaGroup.add(sofaBack);
+
+            [-1.15, 1.15].forEach(ax => {
+                const armRest = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.58, 0.92), sofaMat);
+                armRest.position.set(ax, 0.34, 0);
+                armRest.castShadow = true;
+                sofaGroup.add(armRest);
+            });
+
+            [-0.82, 0.82].forEach(cx => {
+                const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.30, 0.14), cushionMat);
+                pillow.position.set(cx, 0.56, -0.15);
+                pillow.rotation.z = cx > 0 ? -0.18 : 0.18;
+                sofaGroup.add(pillow);
+            });
+
+            // Coffee Table with Popcorn Bowl
+            const coffeeTable = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.36, 0.65), floorWoodMat);
+            coffeeTable.position.set(0, 0.32, -0.25);
+            coffeeTable.castShadow = true;
+            tvRoomGroup.add(coffeeTable);
+
+            const popcornBowl = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.18, 0.11, 0.14, 16),
+                new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.4 })
+            );
+            popcornBowl.position.set(0, 0.57, -0.25);
+            tvRoomGroup.add(popcornBowl);
+
+            // Media Console & Large Widescreen Smart TV
+            const tvStand = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.52, 0.55), floorWoodMat);
+            tvStand.position.set(0, 0.40, -2.42);
+            tvStand.castShadow = true;
+            tvRoomGroup.add(tvStand);
+
+            const tvBezel = new THREE.Mesh(
+                new THREE.BoxGeometry(3.2, 1.85, 0.10),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.6 })
+            );
+            tvBezel.position.set(0, 1.72, -2.55);
+            tvRoomGroup.add(tvBezel);
+        }
+
+        // --- SMART TV DYNAMIC SCREEN TEXTURE & HTML5 VIDEO ELEMENT ---
+        const tvVideoEl = document.createElement('video');
+        tvVideoEl.crossOrigin = 'anonymous';
+        tvVideoEl.loop = true;
+        tvVideoEl.playsInline = true;
+        tvVideoEl.muted = false;
+
+        const tvIdleCanvas = document.createElement('canvas');
+        tvIdleCanvas.width = 1024;
+        tvIdleCanvas.height = 576;
+        const tvIdleCtx = tvIdleCanvas.getContext('2d');
+
+        function drawTvIdleScreen(t = 0) {
+            const grad = tvIdleCtx.createLinearGradient(0, 0, 1024, 576);
+            grad.addColorStop(0, '#1e1b4b');
+            grad.addColorStop(0.5, '#6b1d4a');
+            grad.addColorStop(1, '#831843');
+            tvIdleCtx.fillStyle = grad;
+            tvIdleCtx.fillRect(0, 0, 1024, 576);
+
+            for (let i = 0; i < 10; i++) {
+                const hx = ((i * 113 + t * 28) % 960) + 32;
+                const hy = 540 - ((t * 45 + i * 67) % 500);
+                tvIdleCtx.fillStyle = 'rgba(253, 164, 175, 0.22)';
+                tvIdleCtx.font = '32px Poppins, sans-serif';
+                tvIdleCtx.fillText('❤', hx, hy);
+            }
+
+            const notes = SURPRISE_TV_MEDIA.loveNotes;
+            const noteIdx = Math.floor(t / 4.5) % notes.length;
+            const activeNote = notes[noteIdx];
+
+            tvIdleCtx.fillStyle = '#fde68a';
+            tvIdleCtx.font = 'bold 46px Poppins, sans-serif';
+            tvIdleCtx.textAlign = 'center';
+            tvIdleCtx.fillText(activeNote.title, 512, 248);
+
+            tvIdleCtx.fillStyle = '#f8fafc';
+            tvIdleCtx.font = '26px Poppins, sans-serif';
+            tvIdleCtx.fillText(activeNote.subtitle, 512, 315);
+
+            tvIdleCtx.fillStyle = '#fda4af';
+            tvIdleCtx.font = '20px Poppins, sans-serif';
+            tvIdleCtx.fillText('✨ Special Surprise Screening for Aarti & Alok ✨', 512, 385);
+        }
+        drawTvIdleScreen(0);
+
+        const tvIdleTexture = new THREE.CanvasTexture(tvIdleCanvas);
+        tvIdleTexture.encoding = THREE.sRGBEncoding;
+
+        const tvVideoTexture = new THREE.VideoTexture(tvVideoEl);
+        tvVideoTexture.minFilter = THREE.LinearFilter;
+        tvVideoTexture.magFilter = THREE.LinearFilter;
+        tvVideoTexture.encoding = THREE.sRGBEncoding;
+
+        const tvScreenMat = new THREE.MeshBasicMaterial({ map: tvIdleTexture });
+        const tvScreenMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.04, 1.71), tvScreenMat);
+        tvScreenMesh.position.set(state.tvRoomPos.x, state.tvRoomPos.y + 1.72, state.tvRoomPos.z - 2.49);
+        scene.add(tvScreenMesh);
+
+        function initSurpriseTvMedia() {
+            if (SURPRISE_TV_MEDIA.videoUrl) {
+                state.tvMediaMode = 'video';
+                tvVideoEl.src = SURPRISE_TV_MEDIA.videoUrl;
+                tvScreenMat.map = tvVideoTexture;
+                tvScreenMat.needsUpdate = true;
+            } else if (SURPRISE_TV_MEDIA.photoUrls && SURPRISE_TV_MEDIA.photoUrls.length > 0) {
+                state.tvMediaMode = 'photos';
+                state.tvPhotos = SURPRISE_TV_MEDIA.photoUrls.map(url => {
+                    const tex = new THREE.TextureLoader().load(url);
+                    tex.encoding = THREE.sRGBEncoding;
+                    return tex;
+                });
+                tvScreenMat.map = state.tvPhotos[0];
+                tvScreenMat.needsUpdate = true;
+                if (state.tvPhotos.length > 1) {
+                    document.getElementById('btn-tv-next').classList.remove('hidden');
+                }
+            }
+        }
+        initSurpriseTvMedia();
+
+        // --- INSTANTIATE PARK, CHARACTERS, VEHICLES & ROWBOAT ---
+        buildParkEnvironment();
+
+        const aarti = createAartiCharacter();
+        attachAartiRemainingParts(aarti);
+        scene.add(aarti.root);
+
+        const alok = createAlokCharacter();
+        scene.add(alok.root);
+
+        const scooty = createScooty();
+        scooty.root.position.copy(state.parkedVehiclePos);
+        scooty.root.rotation.y = state.parkedVehicleHeading;
+        scene.add(scooty.root);
+
+        const cycle = createBicycle();
+        cycle.root.visible = false;
+        scene.add(cycle.root);
+
+        // Rowboat at Lakeside Dock
+        const boatGroup = new THREE.Group();
+        boatGroup.position.copy(state.boatPos);
+        boatGroup.rotation.y = state.boatHeading;
+        scene.add(boatGroup);
+
+        const hullMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.65, side: THREE.DoubleSide });
+        const trimBoatMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 });
+        const boatHull = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.48, 2.7, 16, 1, false, 0, Math.PI), hullMat);
+        boatHull.rotation.z = Math.PI / 2;
+        boatHull.rotation.y = Math.PI / 2;
+        boatHull.scale.set(0.85, 0.55, 1.0);
+        boatHull.position.y = 0.28;
+        boatHull.castShadow = true;
+        boatGroup.add(boatHull);
+
+        const boatRim = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.055, 8, 24), trimBoatMat);
+        boatRim.rotation.x = Math.PI / 2;
+        boatRim.scale.set(0.62, 1.15, 1);
+        boatRim.position.y = 0.30;
+        boatGroup.add(boatRim);
+
+        [-0.42, 0.42].forEach(sz => {
+            const thwart = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.06, 0.28), trimBoatMat);
+            thwart.position.set(0, 0.24, sz);
+            boatGroup.add(thwart);
+        });
+
+        const leftOar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 1.6, 8), trimBoatMat);
+        leftOar.position.set(-0.75, 0.34, 0);
+        leftOar.rotation.z = 0.45;
+        boatGroup.add(leftOar);
+
+        const rightOar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 1.6, 8), trimBoatMat);
+        rightOar.position.set(0.75, 0.34, 0);
+        rightOar.rotation.z = -0.45;
+        boatGroup.add(rightOar);
+
+        // --- SKY LANTERNS & FLOATING HEARTS ---
+        const skyLanterns = [];
+        const skyLanternGeo = new THREE.CylinderGeometry(0.24, 0.16, 0.44, 12);
+        const skyLanternMat = new THREE.MeshBasicMaterial({ color: 0xfb923c });
+
+        const floatingHearts = [];
+        const heartGeo = new THREE.OctahedronGeometry(0.09, 0);
+        const heartMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+
+        function spawnFloatingHearts(originPos, count = 6) {
+            for (let i = 0; i < count; i++) {
+                const h = new THREE.Mesh(heartGeo, heartMat);
+                h.position.set(
+                    originPos.x + (Math.random() - 0.5) * 1.1,
+                    originPos.y + 1.4 + Math.random() * 0.6,
+                    originPos.z + (Math.random() - 0.5) * 1.1
+                );
+                h.userData = {
+                    vy: 0.7 + Math.random() * 0.6,
+                    vx: (Math.random() - 0.5) * 0.4,
+                    vz: (Math.random() - 0.5) * 0.4,
+                    life: 2.2 + Math.random() * 0.8
+                };
+                scene.add(h);
+                floatingHearts.push(h);
+            }
+        }
+
+        function releaseSkyLanterns(count = 14) {
+            for (let i = 0; i < count; i++) {
+                const sl = new THREE.Mesh(skyLanternGeo, skyLanternMat);
+                sl.position.set(
+                    state.lanternGrovePos.x + (Math.random() - 0.5) * 6,
+                    1.2 + Math.random() * 1.5,
+                    state.lanternGrovePos.z + (Math.random() - 0.5) * 6
+                );
+                sl.userData = {
+                    vy: 0.9 + Math.random() * 0.7,
+                    drift: Math.random() * Math.PI * 2,
+                    life: 16
+                };
+                scene.add(sl);
+                skyLanterns.push(sl);
+            }
+        }
+
+        // --- TOAST & VIBES HELPERS ---
+        function showToast(text, bgClass = 'bg-emerald-950/90 border-emerald-400/40 text-emerald-100') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            el.className = `speech-bubble fixed left-1/2 top-28 px-4 py-2 rounded-full border shadow-xl text-xs sm:text-sm font-semibold backdrop-blur-md ${bgClass}`;
+            el.textContent = text;
+            container.appendChild(el);
+            setTimeout(() => el.remove(), 2550);
+        }
+
+        function updateVibes(delta) {
+            state.bondVibes = Math.max(0, Math.min(200, state.bondVibes + delta));
+            document.getElementById('bond-score').textContent = `✨ Vibes: ${state.bondVibes}%`;
+        }
+
+        // --- GAMEPLAY, LOCATION & ACTIVITY HANDLERS ---
+        function startGame() {
+            state.started = true;
+            document.getElementById('welcome-modal').classList.add('hidden');
+            initAudio();
+            showToast("Aarti: Let's explore the park together, Alok! 🌲✨");
+        }
+
+        function exitCurrentActivity() {
+            if (!state.activeActivity) return;
+            if (state.activeActivity === 'boating') {
+                state.pos.set(state.dockPos.x + 1.2, 0, state.dockPos.z);
+                state.alokPos.set(state.dockPos.x + 1.2, 0, state.dockPos.z + 0.85);
+            } else if (state.activeActivity === 'picnic') {
+                state.pos.set(state.picnicPos.x, 0, state.picnicPos.z + 2.1);
+                state.alokPos.set(state.picnicPos.x + 0.8, 0, state.picnicPos.z + 2.1);
+            } else if (state.activeActivity === 'photo') {
+                exitPhotoMode();
+            } else if (state.activeActivity === 'tvroom') {
+                document.getElementById('tv-controls').classList.add('hidden');
+                if (!tvVideoEl.paused) tvVideoEl.pause();
+                state.pos.set(state.tvRoomPos.x, 0, state.tvRoomPos.z + 3.4);
+                state.alokPos.set(state.tvRoomPos.x + 0.8, 0, state.tvRoomPos.z + 3.4);
+            }
+            state.activeActivity = null;
+            document.getElementById('status-badge').textContent = 'Walking in Park';
+        }
+
+        function goToSpot(spot) {
+            if (state.sittingOnBench) {
+                state.sittingOnBench = false;
+                document.getElementById('bench-btn-text').textContent = 'Bench';
+            }
+            if (state.activeActivity) exitCurrentActivity();
+
+            if (spot === 'picnic') {
+                if (state.travelMode !== 'walk') setTravelMode('walk');
+                state.pos.set(state.picnicPos.x - 0.65, 0, state.picnicPos.z);
+                state.alokPos.set(state.picnicPos.x + 0.65, 0, state.picnicPos.z);
+                state.activeActivity = 'picnic';
+                document.getElementById('status-badge').textContent = '🧺 Picnic Date';
+                playSound('hug');
+                updateVibes(14);
+                spawnFloatingHearts(state.picnicPos, 8);
+                showToast("🧺 Picnic Date! Sharing cake & tea in the meadow 💕");
+            } else if (spot === 'boating') {
+                if (state.travelMode !== 'walk') setTravelMode('walk');
+                state.activeActivity = 'boating';
+                state.boatPos.set(-18.5, 0.08, -24);
+                state.boatHeading = -Math.PI / 2;
+                state.pos.copy(state.boatPos);
+                document.getElementById('status-badge').textContent = '🚣 Boating on Lake';
+                playSound('seat');
+                updateVibes(14);
+                spawnFloatingHearts(state.boatPos, 6);
+                showToast("🚣 Boating Together! Use joystick / WASD to row across the lake!");
+            } else if (spot === 'photo') {
+                if (state.travelMode !== 'walk') setTravelMode('walk');
+                state.pos.set(state.photoArchPos.x - 0.42, 0, state.photoArchPos.z);
+                state.heading = 0;
+                state.alokPos.set(state.photoArchPos.x + 0.42, 0, state.photoArchPos.z);
+                state.alokHeading = 0;
+                enterPhotoMode();
+            } else if (spot === 'lantern') {
+                if (state.travelMode !== 'walk') setTravelMode('walk');
+                state.pos.set(state.lanternGrovePos.x - 0.6, 0, state.lanternGrovePos.z + 0.5);
+                state.alokPos.set(state.lanternGrovePos.x + 0.6, 0, state.lanternGrovePos.z + 0.5);
+                triggerLanternNight();
+            } else if (spot === 'gift') {
+                if (state.travelMode !== 'walk') setTravelMode('walk');
+                state.pos.set(state.giftCartPos.x + 1.4, 0, state.giftCartPos.z + 1.2);
+                state.alokPos.set(state.giftCartPos.x + 2.1, 0, state.giftCartPos.z + 0.6);
+                openGiftModal();
+            } else if (spot === 'tvroom') {
+                if (state.travelMode !== 'walk') setTravelMode('walk');
+                state.activeActivity = 'tvroom';
+                state.pos.set(state.tvRoomPos.x - 0.45, 0, state.tvRoomPos.z + 1.35);
+                state.alokPos.set(state.tvRoomPos.x + 0.45, 0, state.tvRoomPos.z + 1.35);
+                document.getElementById('status-badge').textContent = '📺 Surprise Cinema';
+                document.getElementById('tv-controls').classList.remove('hidden');
+
+                // Auto-play pre-loaded surprise video with audio or romantic chime
+                if (state.tvMediaMode === 'video' && tvVideoEl.src) {
+                    tvVideoEl.muted = false;
+                    tvVideoEl.play().catch(() => {
+                        tvVideoEl.muted = true;
+                        document.getElementById('btn-tv-mute').textContent = '🔇 Muted (Tap)';
+                        tvVideoEl.play();
+                    });
+                } else {
+                    playSound('hug');
+                }
+
+                updateVibes(20);
+                spawnFloatingHearts(state.tvRoomPos.clone().add(new THREE.Vector3(0, 0.5, 1.35)), 12);
+                showToast("🎁 Surprise Screening for BBU! Enjoy the show together 💕");
+            }
+        }
+
+        function handleTvMediaUpload(event) {
+            const files = Array.from(event.target.files || []);
+            if (!files.length) return;
+
+            const videoFile = files.find(f => f.type.startsWith('video/'));
+            const imageFiles = files.filter(f => f.type.startsWith('image/'));
+
+            if (videoFile) {
+                state.tvMediaMode = 'video';
+                document.getElementById('btn-tv-next').classList.add('hidden');
+                const url = URL.createObjectURL(videoFile);
+                tvVideoEl.src = url;
+                tvVideoEl.muted = false;
+                document.getElementById('btn-tv-mute').textContent = '🔊 Sound On';
+                tvScreenMat.map = tvVideoTexture;
+                tvScreenMat.needsUpdate = true;
+                tvVideoEl.play().catch(() => {
+                    tvVideoEl.muted = true;
+                    document.getElementById('btn-tv-mute').textContent = '🔇 Muted';
+                    tvVideoEl.play();
+                });
+                showToast(`🎬 Now Playing: ${videoFile.name} 💕`);
+            } else if (imageFiles.length > 0) {
+                if (!tvVideoEl.paused) tvVideoEl.pause();
+                state.tvMediaMode = 'photos';
+                state.tvPhotoIndex = 0;
+                state.tvSlideTimer = 0;
+                state.tvPhotos = imageFiles.map(imgFile => {
+                    const url = URL.createObjectURL(imgFile);
+                    const tex = new THREE.TextureLoader().load(url);
+                    tex.encoding = THREE.sRGBEncoding;
+                    return tex;
+                });
+                tvScreenMat.map = state.tvPhotos[0];
+                tvScreenMat.needsUpdate = true;
+                if (state.tvPhotos.length > 1) {
+                    document.getElementById('btn-tv-next').classList.remove('hidden');
+                } else {
+                    document.getElementById('btn-tv-next').classList.add('hidden');
+                }
+                showToast(`🖼️ Loaded ${state.tvPhotos.length} memory photo(s) onto TV! 💕`);
+            }
+            event.target.value = '';
+        }
+
+        function toggleTvPlayPause() {
+            if (state.tvMediaMode !== 'video' || !tvVideoEl.src) {
+                showToast("Load a video file first to Play/Pause! 🎬");
+                return;
+            }
+            if (tvVideoEl.paused) {
+                tvVideoEl.play();
+                showToast("▶️ Playing video");
+            } else {
+                tvVideoEl.pause();
+                showToast("⏸️ Video paused");
+            }
+        }
+
+        function toggleTvMute() {
+            tvVideoEl.muted = !tvVideoEl.muted;
+            document.getElementById('btn-tv-mute').textContent = tvVideoEl.muted ? '🔇 Muted' : '🔊 Sound On';
+        }
+
+        function nextTvSlide() {
+            if (state.tvMediaMode !== 'photos' || state.tvPhotos.length === 0) return;
+            state.tvPhotoIndex = (state.tvPhotoIndex + 1) % state.tvPhotos.length;
+            tvScreenMat.map = state.tvPhotos[state.tvPhotoIndex];
+            tvScreenMat.needsUpdate = true;
+        }
+
+        function triggerNearbyActivity() {
+            if (!state.nearbySpot) return;
+            if (state.nearbySpot === 'tvroom') {
+                goToSpot('tvroom');
+            } else {
+                goToSpot(state.nearbySpot);
+            }
+        }
+
+        function enterPhotoMode() {
+            state.activeActivity = 'photo';
+            state.photoPoseIndex = 0;
+            document.getElementById('top-hud').classList.add('hidden');
+            document.getElementById('bottom-hud').classList.add('hidden');
+            document.getElementById('photo-overlay').classList.remove('hidden');
+            playSound('shutter');
+            showToast("📸 Strike a pose under the floral arch!");
+        }
+
+        function exitPhotoMode() {
+            if (state.activeActivity === 'photo') state.activeActivity = null;
+            document.getElementById('photo-overlay').classList.add('hidden');
+            document.getElementById('top-hud').classList.remove('hidden');
+            document.getElementById('bottom-hud').classList.remove('hidden');
+        }
+
+        function cyclePhotoPose() {
+            state.photoPoseIndex = (state.photoPoseIndex + 1) % 3;
+            playSound('call');
+            const poseNames = ['Sweet Side-by-Side 💕', 'Romantic Embrace 🤗', 'Peace & Heart Sign ✌️'];
+            showToast(`Pose: ${poseNames[state.photoPoseIndex]}`);
+        }
+
+        function capturePhoto() {
+            playSound('shutter');
+            spawnFloatingHearts(aarti.root.position, 10);
+            updateVibes(10);
+            try {
+                renderer.render(scene, camera);
+                const link = document.createElement('a');
+                link.download = 'Aarti_Alok_Park_Memory.png';
+                link.href = renderer.domElement.toDataURL('image/png');
+                link.click();
+                showToast("📷 Snapshot saved to your device! 💕");
+            } catch (e) {
+                showToast("📷 Memory captured! 💕");
+            }
+        }
+
+        function triggerLanternNight() {
+            if (!state.isDeepNight) {
+                toggleLighting();
+            }
+            playSound('hug');
+            releaseSkyLanterns(16);
+            updateVibes(18);
+            showToast("🏮 Wishes sent into the starry sky! ✨");
+        }
+
+        function openGiftModal() {
+            document.getElementById('gift-modal').classList.remove('hidden');
+        }
+
+        function closeGiftModal() {
+            document.getElementById('gift-modal').classList.add('hidden');
+        }
+
+        function giveGift(giftType) {
+            closeGiftModal();
+            state.heldGiftType = giftType;
+            state.heldGiftTimer = 18;
+            alok.heldRose.visible = giftType === 'rose';
+            alok.heldTeddy.visible = giftType === 'teddy';
+            alok.heldChoco.visible = giftType === 'choco';
+
+            playSound('hug');
+            spawnFloatingHearts(alok.root.position, 10);
+            updateVibes(16);
+            const msgs = {
+                rose: "🌹 Aarti gifted a Red Rose! Alok: You're prettier than any rose, BBU! 💕",
+                teddy: "🧸 Aarti gifted a Cute Teddy! Alok: I'll keep it forever! 🥰",
+                choco: "🍫 Aarti gifted Chocolates! Alok: Sweetest surprise ever! 😋"
+            };
+            showToast(msgs[giftType]);
+        }
+
+        function setTravelMode(mode) {
+            if (state.sittingOnBench) {
+                state.sittingOnBench = false;
+                document.getElementById('bench-btn-text').textContent = 'Bench';
+            }
+            if (state.activeActivity) exitCurrentActivity();
+
+            const prevMode = state.travelMode;
+            state.travelMode = mode;
+            state.speed = 0;
+
+            const btnWalk = document.getElementById('btn-walk');
+            const btnScooty = document.getElementById('btn-scooty');
+            const btnCycle = document.getElementById('btn-cycle');
+            [btnWalk, btnScooty, btnCycle].forEach(b => {
+                b.className = 'game-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-stone-300 hover:bg-white/10';
+            });
+
+            if (mode === 'walk') {
+                btnWalk.className = 'game-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-700 text-white shadow';
+                document.getElementById('mode-icon-badge').textContent = '🚶‍♀️';
+                document.getElementById('status-badge').textContent = 'Walking in Park';
+                document.getElementById('horn-icon').textContent = '🗣️';
+                document.getElementById('horn-label').textContent = 'Call Alok';
+                document.getElementById('pillion-label').textContent = state.alokHoldHands ? 'Hand-Holding Walk' : 'Follow Behind';
+
+                if (prevMode !== 'walk') {
+                    state.parkedVehiclePos.copy(state.pos).add(new THREE.Vector3(Math.cos(state.heading) * 1.4, 0, -Math.sin(state.heading) * 1.4));
+                    state.parkedVehicleHeading = state.heading;
+                    state.alokSeated = false;
+                    state.alokPos.copy(state.pos).add(new THREE.Vector3(-Math.cos(state.heading) * 1.0, 0, Math.sin(state.heading) * 1.0));
+                }
+                scooty.root.visible = true;
+                cycle.root.visible = false;
+                showToast("Aarti: Let's take a peaceful walk! 🚶‍♀️");
+            } else if (mode === 'scooty') {
+                btnScooty.className = 'game-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-700 text-white shadow';
+                document.getElementById('mode-icon-badge').textContent = '🛵';
+                document.getElementById('status-badge').textContent = 'Riding Scooty';
+                document.getElementById('horn-icon').textContent = '📯';
+                document.getElementById('horn-label').textContent = 'Horn';
+                document.getElementById('pillion-label').textContent = state.alokSeated ? 'Drop Off Alok' : 'Seat Alok on Back';
+
+                scooty.root.visible = true;
+                cycle.root.visible = false;
+                playSound('seat');
+                showToast("Aarti: Hop on the scooty! 🛵💨");
+            } else if (mode === 'cycle') {
+                btnCycle.className = 'game-btn px-2.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-700 text-white shadow';
+                document.getElementById('mode-icon-badge').textContent = '🚲';
+                document.getElementById('status-badge').textContent = 'Cycling in Park';
+                document.getElementById('horn-icon').textContent = '🔔';
+                document.getElementById('horn-label').textContent = 'Bell';
+                document.getElementById('pillion-label').textContent = state.alokSeated ? 'Drop Off Alok' : 'Seat Alok on Carrier';
+
+                scooty.root.visible = false;
+                cycle.root.visible = true;
+                playSound('bell');
+                showToast("Aarti: Time for a bicycle ride! 🚲🌿");
+            }
+        }
+
+        function toggleOutfit() {
+            state.outfitMode = state.outfitMode === 'casual' ? 'tactical' : 'casual';
+            const isTac = state.outfitMode === 'tactical';
+            document.getElementById('outfit-label').textContent = isTac ? 'Tactical Gear' : 'Anime Scout';
+
+            aarti.casualOutfitParts.forEach(p => { p.visible = !isTac; });
+            aarti.tacticalOutfitParts.forEach(p => { p.visible = isTac; });
+            alok.casualParts.forEach(p => { p.visible = !isTac; });
+            alok.tacticalParts.forEach(p => { p.visible = isTac; });
+
+            playSound('seat');
+            showToast(isTac ? "Switched to Tactical Adventure Armor! 🛡️" : "Switched to Anime Scout & Trench Outfits! 🧥");
+        }
+
+        function toggleSoloAarti() {
+            state.soloAarti = !state.soloAarti;
+            const label = document.getElementById('solo-label');
+            if (label) label.textContent = state.soloAarti ? 'Solo Aarti' : 'Explore Together';
+            playSound('call');
+            showToast(state.soloAarti
+                ? '🌸 Aarti is exploring on her own — Alok will wait here.'
+                : '💚 Together again — Alok will follow Aarti.');
+        }
+
+        function togglePillion() {
+            if (state.sittingOnBench) {
+                state.sittingOnBench = false;
+                document.getElementById('bench-btn-text').textContent = 'Bench';
+            }
+
+            if (state.travelMode === 'walk') {
+                state.alokHoldHands = !state.alokHoldHands;
+                document.getElementById('pillion-label').textContent = state.alokHoldHands ? 'Hand-Holding Walk' : 'Follow Behind';
+                playSound('call');
+                showToast(state.alokHoldHands ? "Alok: Holding your hand as we walk! 🤝💕" : "Alok: Walking right behind you, BBU!");
+            } else {
+                state.alokSeated = !state.alokSeated;
+                playSound('seat');
+                if (state.alokSeated) {
+                    document.getElementById('pillion-label').textContent = 'Drop Off Alok';
+                    showToast("Alok hopped onto the back seat! Hold tight! 🛵💕");
+                    updateVibes(5);
+                } else {
+                    document.getElementById('pillion-label').textContent = state.travelMode === 'scooty' ? 'Seat Alok on Back' : 'Seat Alok on Carrier';
+                    state.alokPos.copy(state.pos).add(new THREE.Vector3(Math.cos(state.heading) * 1.3, 0, -Math.sin(state.heading) * 1.3));
+                    showToast("Alok hopped off the back seat! 🚶‍♂️");
+                }
+            }
+        }
+
+        function honkHorn() {
+            if (state.travelMode === 'scooty') {
+                playSound('horn');
+                showToast("Beep-beep! 📯 Alok: Watch the turns, BBU!");
+            } else if (state.travelMode === 'cycle') {
+                playSound('bell');
+                showToast("Tring-tring! 🔔 Alok: Clear the park path!");
+            } else {
+                playSound('call');
+                state.soloAarti = false;
+                const label = document.getElementById('solo-label');
+                if (label) label.textContent = 'Explore Together';
+                state.alokPos.lerp(state.pos, 0.45);
+                showToast("Aarti: Hey Alok, come hold my hand! 🗣️💕");
+            }
+        }
+
+        function triggerInteraction(type) {
+            if (state.sittingOnBench && (type === 'slap' || type === 'punch' || type === 'kick')) {
+                state.sittingOnBench = false;
+                document.getElementById('bench-btn-text').textContent = 'Bench';
+            }
+
+            if (state.travelMode === 'walk' && !state.sittingOnBench && !state.activeActivity) {
+                const forward = new THREE.Vector3(Math.sin(state.heading), 0, Math.cos(state.heading));
+                state.alokPos.copy(state.pos).addScaledVector(forward, 1.05);
+                state.alokHeading = state.heading + Math.PI;
+            }
+
+            state.aartiAction = type;
+            state.aartiActionTimer = 0.75;
+            playSound(type);
+
+            const knockDir = new THREE.Vector3(Math.sin(state.heading), 0, Math.cos(state.heading));
+
+            if (type === 'slap') {
+                state.alokHitTimer = 1.4;
+                state.alokHitType = 'slap';
+                state.alokKnockbackVel.copy(knockDir).multiplyScalar(3.5);
+                state.shakeIntensity = 0.16;
+                updateVibes(-3);
+                showToast("👋 SLAP! Alok: Ow! What did I do, BBU?! 😵‍💫", "bg-rose-950/90 border-rose-400/40 text-rose-100");
+            } else if (type === 'punch') {
+                state.alokHitTimer = 1.6;
+                state.alokHitType = 'punch';
+                state.alokKnockbackVel.copy(knockDir).multiplyScalar(7.5);
+                state.alokKnockbackVert = 2.4;
+                state.shakeIntensity = 0.24;
+                updateVibes(-5);
+                showToast("👊 POW! Alok: Arrey, strong punch! 💫", "bg-amber-950/90 border-amber-400/40 text-amber-100");
+            } else if (type === 'kick') {
+                state.alokHitTimer = 1.9;
+                state.alokHitType = 'kick';
+                state.alokKnockbackVel.copy(knockDir).multiplyScalar(13.5);
+                state.alokKnockbackVert = 4.6;
+                state.shakeIntensity = 0.26;
+                updateVibes(-4);
+                showToast("🦵 SUPER KICK! Alok went flying across the park! 😂", "bg-orange-950/90 border-orange-400/40 text-orange-100");
+            } else if (type === 'hug') {
+                state.alokHitTimer = 0;
+                updateVibes(12);
+                spawnFloatingHearts(state.pos, 8);
+                showToast("🤗 Warm Hug! Alok: Best feeling ever 💕", "bg-emerald-950/90 border-emerald-400/40 text-emerald-100");
+            } else if (type === 'kiss') {
+                state.alokHitTimer = 0;
+                updateVibes(18);
+                spawnFloatingHearts(state.pos, 12);
+                showToast("😘 Sweet Kiss! Alok: My heart just skipped a beat! ❤️", "bg-pink-950/90 border-pink-400/40 text-pink-100");
+            } else if (type === 'treat') {
+                state.alokHitTimer = 0;
+                updateVibes(15);
+                spawnFloatingHearts(state.pos, 6);
+                showToast("🥟 Hot Steamed Momos! Alok: Extra spicy chutney please! 😋", "bg-teal-950/90 border-teal-400/40 text-teal-100");
+            }
+        }
+
+        function goToBench() {
+            if (state.activeActivity) exitCurrentActivity();
+            if (state.sittingOnBench) {
+                toggleBenchSit();
+                return;
+            }
+            const approachOffset = new THREE.Vector3(Math.sin(state.benchHeading) * 1.4, 0, Math.cos(state.benchHeading) * 1.4);
+            state.pos.copy(state.benchPos).add(approachOffset);
+            state.heading = state.benchHeading + Math.PI;
+            state.speed = 0;
+            toggleBenchSit();
+        }
+
+        function toggleBenchSit() {
+            state.sittingOnBench = !state.sittingOnBench;
+            const benchBtnText = document.getElementById('bench-btn-text');
+            const promptBtn = document.getElementById('btn-bench-action');
+
+            if (state.sittingOnBench) {
+                if (state.travelMode !== 'walk') {
+                    state.parkedVehiclePos.copy(state.benchPos).add(new THREE.Vector3(2.4, 0, 1.2));
+                    state.parkedVehicleHeading = state.benchHeading;
+                    setTravelMode('walk');
+                    state.sittingOnBench = true;
+                }
+                benchBtnText.textContent = 'Stand Up';
+                if (promptBtn) promptBtn.textContent = '🚶‍♀️ Stand Up from Lakeside Bench';
+                playSound('hug');
+                updateVibes(10);
+                spawnFloatingHearts(state.benchPos, 8);
+                showToast("Sitting together overlooking the lake ✨💕");
+            } else {
+                benchBtnText.textContent = 'Bench';
+                if (promptBtn) promptBtn.textContent = '🪑 Sit Together on Lakeside Bench ✨';
+                state.pos.copy(state.benchPos).add(new THREE.Vector3(Math.sin(state.benchHeading) * 1.3, 0, Math.cos(state.benchHeading) * 1.3));
+                state.alokPos.copy(state.pos).add(new THREE.Vector3(1.0, 0, 0));
+            }
+        }
+
+        function cycleCamera() {
+            const order = ['follow', 'orbit', 'cinematic'];
+            const next = order[(order.indexOf(state.cameraMode) + 1) % order.length];
+            state.cameraMode = next;
+            const labels = { follow: 'Follow', orbit: 'Side View', cinematic: 'Close-Up' };
+            document.getElementById('cam-label').textContent = labels[next];
+            showToast(`🎥 Camera: ${labels[next]}`);
+        }
+
+        function toggleLighting() {
+            state.isDeepNight = !state.isDeepNight;
+            const btn = document.getElementById('btn-time');
+            if (state.isDeepNight) {
+                btn.textContent = '🌅';
+                scene.background.setHex(0x091116);
+                scene.fog.color.setHex(0x091116);
+                hemiLight.intensity = 0.38;
+                dirLight.color.setHex(0x7dd3fc);
+                dirLight.intensity = 0.55;
+                lamps.forEach(l => { l.intensity = 2.1; });
+                showToast("🌙 Deep Moonlight & Lanterns");
+            } else {
+                btn.textContent = '🌙';
+                scene.background.setHex(0x91b8a0);
+                scene.fog.color.setHex(0x9abca4);
+                hemiLight.intensity = 1.35;
+                dirLight.color.setHex(0xfff1d2);
+                dirLight.intensity = 1.65;
+                lamps.forEach(l => { l.intensity = 1.35; });
+                showToast("🌅 Twilight Dusk Atmosphere");
+            }
+        }
+
+        function toggleSound() {
+            state.soundEnabled = !state.soundEnabled;
+            document.getElementById('btn-sound').textContent = state.soundEnabled ? '🔊' : '🔇';
+        }
+
+        // --- INPUT CONTROLS (KEYBOARD, JOYSTICK & CAMERA ORBIT) ---
+        window.addEventListener('keydown', e => {
+            const k = e.key.toLowerCase();
+            if (k === 'w' || e.key === 'ArrowUp') state.keys.w = true;
+            if (k === 's' || e.key === 'ArrowDown') state.keys.s = true;
+            if (k === 'a' || e.key === 'ArrowLeft') state.keys.a = true;
+            if (k === 'd' || e.key === 'ArrowRight') state.keys.d = true;
+            if (e.code === 'Space') {
+                e.preventDefault();
+                honkHorn();
+            }
+        });
+
+        window.addEventListener('keyup', e => {
+            const k = e.key.toLowerCase();
+            if (k === 'w' || e.key === 'ArrowUp') state.keys.w = false;
+            if (k === 's' || e.key === 'ArrowDown') state.keys.s = false;
+            if (k === 'a' || e.key === 'ArrowLeft') state.keys.a = false;
+            if (k === 'd' || e.key === 'ArrowRight') state.keys.d = false;
+        });
+
+        const joyZone = document.getElementById('joystick-zone');
+        const joyKnob = document.getElementById('joystick-knob');
+
+        function handleJoyMove(clientX, clientY) {
+            const rect = joyZone.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const maxR = 36;
+            let dx = clientX - cx;
+            let dy = clientY - cy;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxR) {
+                dx = (dx / dist) * maxR;
+                dy = (dy / dist) * maxR;
+            }
+            joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+            state.joy.x = dx / maxR;
+            state.joy.y = dy / maxR;
+        }
+
+        joyZone.addEventListener('pointerdown', e => {
+            e.stopPropagation();
+            state.joy.active = true;
+            joyZone.setPointerCapture(e.pointerId);
+            handleJoyMove(e.clientX, e.clientY);
+        });
+        joyZone.addEventListener('pointermove', e => {
+            if (!state.joy.active) return;
+            handleJoyMove(e.clientX, e.clientY);
+        });
+        const endJoy = () => {
+            state.joy.active = false;
+            state.joy.x = 0;
+            state.joy.y = 0;
+            joyKnob.style.transform = 'translate(0px, 0px)';
+        };
+        joyZone.addEventListener('pointerup', endJoy);
+        joyZone.addEventListener('pointercancel', endJoy);
+
+        canvas.addEventListener('pointerdown', e => {
+            state.isDraggingCam = true;
+            state.lastPointer = { x: e.clientX, y: e.clientY };
+        });
+        window.addEventListener('pointermove', e => {
+            if (!state.isDraggingCam) return;
+            const dx = e.clientX - state.lastPointer.x;
+            const dy = e.clientY - state.lastPointer.y;
+            state.lastPointer = { x: e.clientX, y: e.clientY };
+            state.camYawOffset -= dx * 0.007;
+            state.camPitchOffset = Math.max(0.08, Math.min(1.05, state.camPitchOffset + dy * 0.005));
+        });
+        window.addEventListener('pointerup', () => { state.isDraggingCam = false; });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // --- MAIN SIMULATION & ANIMATION LOOP ---
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.getElapsedTime();
+
+            let throttle = 0;
+            let turn = 0;
+            if (state.keys.w) throttle += 1;
+            if (state.keys.s) throttle -= 1;
+            if (state.keys.a) turn += 1;
+            if (state.keys.d) turn -= 1;
+
+            if (state.joy.active) {
+                throttle = -state.joy.y;
+                turn = -state.joy.x;
+            }
+
+            if (state.sittingOnBench && (Math.abs(throttle) > 0.25 || Math.abs(turn) > 0.25)) {
+                toggleBenchSit();
+            }
+
+            // Boating Rowboat Movement
+            if (state.activeActivity === 'boating') {
+                if (Math.abs(throttle) > 0.05) {
+                    state.boatHeading += turn * 1.4 * dt;
+                    const bVx = Math.sin(state.boatHeading) * throttle * 3.6 * dt;
+                    const bVz = Math.cos(state.boatHeading) * throttle * 3.6 * dt;
+                    const nextBoat = state.boatPos.clone().add(new THREE.Vector3(bVx, 0, bVz));
+                    if (Math.hypot(nextBoat.x - state.pondCenter.x, nextBoat.z - state.pondCenter.z) < 12.2) {
+                        state.boatPos.copy(nextBoat);
+                    }
+                    leftOar.rotation.x = Math.sin(elapsed * 5) * 0.45;
+                    rightOar.rotation.x = Math.sin(elapsed * 5) * 0.45;
+                }
+                boatGroup.position.copy(state.boatPos);
+                boatGroup.position.y = 0.08 + Math.sin(elapsed * 2.5) * 0.025;
+                boatGroup.rotation.y = state.boatHeading;
+
+                const fwdBoat = new THREE.Vector3(Math.sin(state.boatHeading), 0, Math.cos(state.boatHeading));
+                aarti.root.position.copy(boatGroup.position).addScaledVector(fwdBoat, 0.38);
+                aarti.root.position.y = -0.22;
+                aarti.root.rotation.y = state.boatHeading + Math.PI;
+                aarti.leftLegPivot.rotation.x = -1.35;
+                aarti.rightLegPivot.rotation.x = -1.35;
+
+                alok.root.position.copy(boatGroup.position).addScaledVector(fwdBoat, -0.42);
+                alok.root.position.y = -0.24;
+                alok.root.rotation.y = state.boatHeading;
+                alok.leftLegPivot.rotation.x = -1.35;
+                alok.rightLegPivot.rotation.x = -1.35;
+            } else if (!state.sittingOnBench && state.activeActivity !== 'picnic' && state.activeActivity !== 'photo' && state.activeActivity !== 'tvroom') {
+                // Normal Walking or Driving Physics
+                const maxSpeed = state.travelMode === 'scooty' ? 11.5 : (state.travelMode === 'cycle' ? 7.8 : 4.2);
+                const accel = state.travelMode === 'walk' ? 18 : 14;
+
+                if (Math.abs(throttle) > 0.05) {
+                    state.speed += throttle * accel * dt;
+                    state.speed = Math.max(-maxSpeed * 0.45, Math.min(maxSpeed, state.speed));
+                } else {
+                    state.speed *= Math.pow(0.04, dt);
+                    if (Math.abs(state.speed) < 0.04) state.speed = 0;
+                }
+
+                const turnRate = state.travelMode === 'walk' ? 2.8 : (Math.abs(state.speed) > 0.15 ? 2.2 * Math.sign(state.speed || 1) : 1.1);
+                state.heading += turn * turnRate * dt;
+                state.steerAngle = THREE.MathUtils.lerp(state.steerAngle, turn * 0.42, dt * 10);
+
+                const vx = Math.sin(state.heading) * state.speed * dt;
+                const vz = Math.cos(state.heading) * state.speed * dt;
+                const nextPos = state.pos.clone().add(new THREE.Vector3(vx, 0, vz));
+
+                const distFromOrigin = Math.hypot(nextPos.x, nextPos.z);
+                const distFromPond = Math.hypot(nextPos.x - state.pondCenter.x, nextPos.z - state.pondCenter.z);
+                if (distFromOrigin < 78 && distFromPond > 15.0) {
+                    state.pos.copy(nextPos);
+                } else {
+                    state.speed = 0;
+                }
+            }
+
+            // Proximity Prompts for Bench & 6 Activity Spots
+            const nearBench = state.pos.distanceTo(state.benchPos) < 4.5;
+            const benchPrompt = document.getElementById('bench-prompt');
+            if (nearBench || state.sittingOnBench) {
+                benchPrompt.classList.remove('hidden');
+            } else {
+                benchPrompt.classList.add('hidden');
+            }
+
+            const activityPrompt = document.getElementById('activity-prompt');
+            const activityBtn = document.getElementById('btn-activity-action');
+            state.nearbySpot = null;
+            if (!nearBench && !state.sittingOnBench && !state.activeActivity) {
+                if (state.pos.distanceTo(state.picnicPos) < 4.2) {
+                    state.nearbySpot = 'picnic';
+                    activityBtn.textContent = '🧺 Start Picnic Date Together';
+                } else if (state.pos.distanceTo(state.dockPos) < 4.5) {
+                    state.nearbySpot = 'boating';
+                    activityBtn.textContent = '🚣 Board Rowboat on Lake';
+                } else if (state.pos.distanceTo(state.photoArchPos) < 4.2) {
+                    state.nearbySpot = 'photo';
+                    activityBtn.textContent = '📸 Enter Floral Arch Photo Mode';
+                } else if (state.pos.distanceTo(state.lanternGrovePos) < 4.5) {
+                    state.nearbySpot = 'lantern';
+                    activityBtn.textContent = '🏮 Light Sky Lanterns & Night Mode';
+                } else if (state.pos.distanceTo(state.giftCartPos) < 4.5) {
+                    state.nearbySpot = 'gift';
+                    activityBtn.textContent = '🎁 Open Gift Kiosk for Alok';
+                } else if (state.pos.distanceTo(state.tvRoomPos) < 5.0) {
+                    state.nearbySpot = 'tvroom';
+                    activityBtn.textContent = '📺 Sit on Sofa & Watch Surprise TV';
+                }
+            }
+
+            if (state.nearbySpot) {
+                activityPrompt.classList.remove('hidden');
+            } else {
+                activityPrompt.classList.add('hidden');
+            }
+
+            // Update Action & Knockback Timers
+            if (state.aartiActionTimer > 0) {
+                state.aartiActionTimer -= dt;
+                if (state.aartiActionTimer <= 0) state.aartiAction = 'idle';
+            }
+            if (state.alokHitTimer > 0) {
+                state.alokHitTimer -= dt;
+                alok.dizzyGroup.visible = true;
+                alok.dizzyGroup.rotation.y += dt * 6;
+                state.alokPos.addScaledVector(state.alokKnockbackVel, dt);
+                state.alokKnockbackVel.multiplyScalar(Math.pow(0.06, dt));
+                if (state.alokKnockbackVert !== 0 || state.alokKnockbackY > 0) {
+                    state.alokKnockbackY += state.alokKnockbackVert * dt;
+                    state.alokKnockbackVert -= 14 * dt;
+                    if (state.alokKnockbackY <= 0) {
+                        state.alokKnockbackY = 0;
+                        state.alokKnockbackVert = 0;
+                    }
+                }
+            } else {
+                alok.dizzyGroup.visible = false;
+                state.alokHitType = null;
+                state.alokKnockbackY = 0;
+            }
+
+            if (state.heldGiftTimer > 0) {
+                state.heldGiftTimer -= dt;
+                if (state.heldGiftTimer <= 0) {
+                    alok.heldRose.visible = false;
+                    alok.heldTeddy.visible = false;
+                    alok.heldChoco.visible = false;
+                }
+            }
+
+            // --- POSE CHARACTERS BY ACTIVE ACTIVITY / MODE ---
+            if (state.activeActivity === 'tvroom') {
+                // Sitting together on the plush sofa watching the Smart TV
+                aarti.root.position.set(state.tvRoomPos.x - 0.45, -0.10, state.tvRoomPos.z + 1.35);
+                aarti.root.rotation.y = Math.PI;
+                aarti.leftLegPivot.rotation.x = -1.35;
+                aarti.rightLegPivot.rotation.x = -1.35;
+                aarti.leftArmPivot.rotation.set(-0.4, 0, -0.15);
+                aarti.rightArmPivot.rotation.set(-0.4, 0, 0.15);
+
+                alok.root.position.set(state.tvRoomPos.x + 0.45, -0.12, state.tvRoomPos.z + 1.35);
+                alok.root.rotation.y = Math.PI;
+                alok.leftLegPivot.rotation.x = -1.35;
+                alok.rightLegPivot.rotation.x = -1.35;
+                alok.leftArmPivot.rotation.set(-0.35, 0, -0.15);
+                alok.rightArmPivot.rotation.set(-0.35, 0, 0.15);
+
+                if (state.tvMediaMode === 'idle') {
+                    drawTvIdleScreen(elapsed);
+                    tvIdleTexture.needsUpdate = true;
+                } else if (state.tvMediaMode === 'photos' && state.tvPhotos.length > 1) {
+                    state.tvSlideTimer += dt;
+                    if (state.tvSlideTimer >= 3.5) {
+                        state.tvSlideTimer = 0;
+                        nextTvSlide();
+                    }
+                }
+            } else if (state.activeActivity === 'picnic') {
+                aarti.root.position.set(state.picnicPos.x - 0.65, -0.32, state.picnicPos.z);
+                aarti.root.rotation.y = Math.PI / 2;
+                aarti.leftLegPivot.rotation.x = -1.45;
+                aarti.rightLegPivot.rotation.x = -1.45;
+                aarti.leftArmPivot.rotation.set(-0.5, 0, -0.2);
+                aarti.rightArmPivot.rotation.set(-0.5, 0, 0.2);
+
+                alok.root.position.set(state.picnicPos.x + 0.65, -0.34, state.picnicPos.z);
+                alok.root.rotation.y = -Math.PI / 2;
+                alok.leftLegPivot.rotation.x = -1.45;
+                alok.rightLegPivot.rotation.x = -1.45;
+                alok.leftArmPivot.rotation.set(-0.5, 0, -0.2);
+                alok.rightArmPivot.rotation.set(-0.5, 0, 0.2);
+            } else if (state.activeActivity === 'photo') {
+                aarti.root.position.set(state.photoArchPos.x - 0.36, 0, state.photoArchPos.z);
+                aarti.root.rotation.y = 0;
+                alok.root.position.set(state.photoArchPos.x + 0.36, 0, state.photoArchPos.z);
+                alok.root.rotation.y = 0;
+                aarti.leftLegPivot.rotation.x = 0;
+                aarti.rightLegPivot.rotation.x = 0;
+                alok.leftLegPivot.rotation.x = 0;
+                alok.rightLegPivot.rotation.x = 0;
+
+                if (state.photoPoseIndex === 1) {
+                    aarti.leftArmPivot.rotation.set(-0.8, 0, 0.45);
+                    alok.rightArmPivot.rotation.set(-0.8, 0, -0.45);
+                } else if (state.photoPoseIndex === 2) {
+                    aarti.rightArmPivot.rotation.set(-2.2, 0, 0.25);
+                    alok.leftArmPivot.rotation.set(-2.2, 0, -0.25);
+                } else {
+                    aarti.leftArmPivot.rotation.set(-0.35, 0, 0.25);
+                    alok.rightArmPivot.rotation.set(-0.35, 0, -0.25);
+                }
+            } else if (state.sittingOnBench) {
+                const rightVec = new THREE.Vector3(Math.cos(state.benchHeading), 0, -Math.sin(state.benchHeading));
+                const fwdVec = new THREE.Vector3(Math.sin(state.benchHeading), 0, Math.cos(state.benchHeading));
+
+                aarti.root.position.copy(state.benchPos).addScaledVector(rightVec, -0.42).addScaledVector(fwdVec, 0.08);
+                aarti.root.position.y = -0.14;
+                aarti.root.rotation.y = state.benchHeading;
+                aarti.leftLegPivot.rotation.x = -1.35;
+                aarti.rightLegPivot.rotation.x = -1.35;
+                aarti.leftArmPivot.rotation.set(-0.4, 0, -0.12);
+                aarti.rightArmPivot.rotation.set(-0.4, 0, 0.12);
+
+                alok.root.position.copy(state.benchPos).addScaledVector(rightVec, 0.42).addScaledVector(fwdVec, 0.08);
+                alok.root.position.y = -0.16;
+                alok.root.rotation.y = state.benchHeading;
+                alok.leftLegPivot.rotation.x = -1.35;
+                alok.rightLegPivot.rotation.x = -1.35;
+                alok.leftArmPivot.rotation.set(-0.35, 0, -0.15);
+                alok.rightArmPivot.rotation.set(-0.35, 0, 0.15);
+
+                scooty.root.position.copy(state.parkedVehiclePos);
+                scooty.root.rotation.y = state.parkedVehicleHeading;
+            } else if (state.travelMode === 'walk') {
+                aarti.root.position.copy(state.pos);
+                aarti.root.rotation.y = state.heading;
+
+                scooty.root.position.copy(state.parkedVehiclePos);
+                scooty.root.rotation.y = state.parkedVehicleHeading;
+
+                const walkSpeed = Math.abs(state.speed);
+                if (walkSpeed > 0.1) {
+                    state.walkCycle += dt * walkSpeed * 2.6;
+                    const swing = Math.sin(state.walkCycle) * 0.58;
+                    aarti.leftLegPivot.rotation.x = swing;
+                    aarti.rightLegPivot.rotation.x = -swing;
+                    aarti.leftArmPivot.rotation.x = -swing * 0.75;
+                    aarti.rightArmPivot.rotation.x = swing * 0.75;
+                    aarti.root.position.y = Math.abs(Math.cos(state.walkCycle)) * 0.045;
+                } else {
+                    aarti.leftLegPivot.rotation.x = THREE.MathUtils.lerp(aarti.leftLegPivot.rotation.x, 0, dt * 10);
+                    aarti.rightLegPivot.rotation.x = THREE.MathUtils.lerp(aarti.rightLegPivot.rotation.x, 0, dt * 10);
+                    aarti.leftArmPivot.rotation.x = THREE.MathUtils.lerp(aarti.leftArmPivot.rotation.x, 0, dt * 10);
+                    aarti.rightArmPivot.rotation.x = THREE.MathUtils.lerp(aarti.rightArmPivot.rotation.x, 0, dt * 10);
+                    aarti.root.position.y = Math.sin(elapsed * 2.2) * 0.012;
+                }
+
+                if (!state.soloAarti && state.alokHitTimer <= 0) {
+                    const rightVec = new THREE.Vector3(Math.cos(state.heading), 0, -Math.sin(state.heading));
+                    const fwdVec = new THREE.Vector3(Math.sin(state.heading), 0, Math.cos(state.heading));
+                    const targetAlok = state.alokHoldHands
+                        ? state.pos.clone().addScaledVector(rightVec, 0.56).addScaledVector(fwdVec, -0.02)
+                        : state.pos.clone().addScaledVector(fwdVec, -1.45);
+
+                    const toTarget = targetAlok.clone().sub(state.alokPos);
+                    const distToTarget = toTarget.length();
+                    if (distToTarget > 0.12) {
+                        const moveStep = Math.min(distToTarget, 4.4 * dt);
+                        state.alokPos.add(toTarget.normalize().multiplyScalar(moveStep));
+                        const desiredHeading = Math.atan2(toTarget.x, toTarget.z);
+                        state.alokHeading = THREE.MathUtils.lerp(state.alokHeading, desiredHeading, dt * 8);
+                        state.alokWalkCycle += dt * 9.5;
+                        const aSwing = Math.sin(state.alokWalkCycle) * 0.55;
+                        alok.leftLegPivot.rotation.x = aSwing;
+                        alok.rightLegPivot.rotation.x = -aSwing;
+                        alok.leftArmPivot.rotation.x = -aSwing * 0.7;
+                        alok.rightArmPivot.rotation.x = aSwing * 0.7;
+                    } else {
+                        state.alokHeading = THREE.MathUtils.lerp(state.alokHeading, state.heading, dt * 6);
+                        alok.leftLegPivot.rotation.x = THREE.MathUtils.lerp(alok.leftLegPivot.rotation.x, 0, dt * 10);
+                        alok.rightLegPivot.rotation.x = THREE.MathUtils.lerp(alok.rightLegPivot.rotation.x, 0, dt * 10);
+                        alok.leftArmPivot.rotation.x = THREE.MathUtils.lerp(alok.leftArmPivot.rotation.x, 0, dt * 10);
+                        alok.rightArmPivot.rotation.x = THREE.MathUtils.lerp(alok.rightArmPivot.rotation.x, 0, dt * 10);
+                    }
+
+                    // Linked Hand-Holding Arm Pose when side-by-side
+                    if (state.alokHoldHands && distToTarget < 0.45) {
+                        aarti.leftArmPivot.rotation.set(-0.32, 0, 0.28);
+                        alok.rightArmPivot.rotation.set(-0.32, 0, -0.28);
+                    }
+                }
+                alok.root.position.copy(state.alokPos);
+                alok.root.position.y = state.alokKnockbackY;
+                alok.root.rotation.y = state.alokHeading;
+            } else if (state.activeActivity !== 'boating') {
+                // Riding Scooty or Bicycle
+                const activeVeh = state.travelMode === 'scooty' ? scooty : cycle;
+                activeVeh.root.position.copy(state.pos);
+                activeVeh.root.rotation.y = state.heading;
+                activeVeh.handleGroup.rotation.y = state.steerAngle;
+
+                state.wheelSpin += state.speed * dt * 3.8;
+                activeVeh.frontWheel.rotation.x = state.wheelSpin;
+                activeVeh.rearWheel.rotation.x = state.wheelSpin;
+
+                const fwdVec = new THREE.Vector3(Math.sin(state.heading), 0, Math.cos(state.heading));
+
+                if (state.travelMode === 'scooty') {
+                    aarti.root.position.copy(state.pos).addScaledVector(fwdVec, -0.14);
+                    aarti.root.position.y = 0.24;
+                    aarti.root.rotation.y = state.heading;
+                    aarti.leftLegPivot.rotation.x = -0.95;
+                    aarti.rightLegPivot.rotation.x = -0.95;
+                    aarti.leftArmPivot.rotation.set(-0.72, 0, -0.15);
+                    aarti.rightArmPivot.rotation.set(-0.72, 0, 0.15);
+                } else {
+                    cycle.pedalGroup.rotation.x = state.wheelSpin * 0.7;
+                    aarti.root.position.copy(state.pos).addScaledVector(fwdVec, -0.22);
+                    aarti.root.position.y = 0.28;
+                    aarti.root.rotation.y = state.heading;
+                    aarti.leftLegPivot.rotation.x = -0.75 + Math.sin(state.wheelSpin * 0.7) * 0.38;
+                    aarti.rightLegPivot.rotation.x = -0.75 - Math.sin(state.wheelSpin * 0.7) * 0.38;
+                    aarti.leftArmPivot.rotation.set(-0.85, 0, -0.15);
+                    aarti.rightArmPivot.rotation.set(-0.85, 0, 0.15);
+                }
+
+                if (state.alokSeated) {
+                    const backOffset = state.travelMode === 'scooty' ? -0.58 : -0.56;
+                    alok.root.position.copy(state.pos).addScaledVector(fwdVec, backOffset);
+                    alok.root.position.y = state.travelMode === 'scooty' ? 0.22 : 0.18;
+                    alok.root.rotation.y = state.heading;
+                    alok.leftLegPivot.rotation.x = -0.95;
+                    alok.rightLegPivot.rotation.x = -0.95;
+                    alok.leftArmPivot.rotation.set(-0.62, 0, 0.18);
+                    alok.rightArmPivot.rotation.set(-0.62, 0, -0.18);
+                } else {
+                    const rightVec = new THREE.Vector3(Math.cos(state.heading), 0, -Math.sin(state.heading));
+                    const targetAlok = state.pos.clone().addScaledVector(rightVec, 1.35).addScaledVector(fwdVec, -0.4);
+                    const toT = targetAlok.clone().sub(state.alokPos);
+                    if (toT.length() > 0.15) {
+                        state.alokPos.add(toT.normalize().multiplyScalar(Math.min(toT.length(), 9.5 * dt)));
+                        state.alokWalkCycle += dt * 11;
+                        const s = Math.sin(state.alokWalkCycle) * 0.65;
+                        alok.leftLegPivot.rotation.x = s;
+                        alok.rightLegPivot.rotation.x = -s;
+                    }
+                    alok.root.position.copy(state.alokPos);
+                    alok.root.rotation.y = state.heading;
+                }
+            }
+
+            // Aarti Playful & Romantic Action Animations
+            if (state.aartiAction === 'slap' || state.aartiAction === 'punch') {
+                const swing = Math.sin((0.75 - state.aartiActionTimer) * Math.PI * 3);
+                aarti.rightArmPivot.rotation.x = -1.6 + swing * 0.8;
+                aarti.rightArmPivot.rotation.z = -0.35;
+            } else if (state.aartiAction === 'kick') {
+                aarti.rightLegPivot.rotation.x = -1.45;
+            } else if (state.aartiAction === 'hug' || state.aartiAction === 'kiss') {
+                aarti.leftArmPivot.rotation.set(-1.1, 0, 0.35);
+                aarti.rightArmPivot.rotation.set(-1.1, 0, -0.35);
+                if (state.aartiAction === 'kiss') {
+                    aarti.headGroup.rotation.x = 0.22;
+                    alok.headGroup.rotation.x = 0.18;
+                }
+            } else {
+                aarti.headGroup.rotation.x = 0;
+                alok.headGroup.rotation.x = 0;
+            }
+
+            // Alok Comical Hit Wobble
+            if (state.alokHitTimer > 0) {
+                alok.headGroup.rotation.z = Math.sin(elapsed * 26) * 0.25;
+                alok.root.rotation.z = Math.sin(elapsed * 20) * 0.12;
+            } else {
+                alok.headGroup.rotation.z = 0;
+                alok.root.rotation.z = 0;
+            }
+
+            // Twin Pigtails Gentle Breeze Sway
+            if (aarti.pigtailPivots) {
+                const wind = Math.abs(state.speed) * 0.08 + Math.sin(elapsed * 3) * 0.06;
+                aarti.pigtailPivots[0].rotation.x = wind;
+                aarti.pigtailPivots[1].rotation.x = wind;
+            }
+
+            // Animate Fireflies
+            fireflies.forEach(ff => {
+                ff.position.y = ff.userData.baseY + Math.sin(elapsed * 1.8 + ff.userData.phase) * 0.35;
+                ff.position.x = ff.userData.baseX + Math.cos(elapsed * 1.1 + ff.userData.phase) * 0.45;
+            });
+
+            // Animate Sky Lanterns
+            for (let i = skyLanterns.length - 1; i >= 0; i--) {
+                const sl = skyLanterns[i];
+                sl.position.y += sl.userData.vy * dt;
+                sl.position.x += Math.sin(elapsed + sl.userData.drift) * 0.25 * dt;
+                sl.userData.life -= dt;
+                if (sl.userData.life <= 0) {
+                    scene.remove(sl);
+                    skyLanterns.splice(i, 1);
+                }
+            }
+
+            // Animate Floating Hearts
+            for (let i = floatingHearts.length - 1; i >= 0; i--) {
+                const h = floatingHearts[i];
+                h.position.y += h.userData.vy * dt;
+                h.position.x += h.userData.vx * dt;
+                h.position.z += h.userData.vz * dt;
+                h.rotation.y += dt * 3;
+                h.userData.life -= dt;
+                if (h.userData.life <= 0) {
+                    scene.remove(h);
+                    floatingHearts.splice(i, 1);
+                }
+            }
+
+            // Smooth Follow / Orbit / Close-Up / TV Room Camera
+            const focusTarget = aarti.root.position.clone().add(new THREE.Vector3(0, 1.25, 0));
+            let desiredCamPos = new THREE.Vector3();
+
+            if (state.activeActivity === 'tvroom') {
+                // Over-the-shoulder angle viewing both Aarti & Alok on the sofa AND the Smart TV screen!
+                focusTarget.set(state.tvRoomPos.x, state.tvRoomPos.y + 1.45, state.tvRoomPos.z - 1.35);
+                desiredCamPos.set(
+                    state.tvRoomPos.x + Math.sin(state.camYawOffset) * 1.6,
+                    state.tvRoomPos.y + 1.85,
+                    state.tvRoomPos.z + 2.55
+                );
+            } else if (state.activeActivity === 'photo') {
+                focusTarget.set(state.photoArchPos.x, 1.25, state.photoArchPos.z);
+                desiredCamPos.set(
+                    state.photoArchPos.x + Math.sin(state.camYawOffset) * 3.2,
+                    1.55 + state.camPitchOffset * 1.2,
+                    state.photoArchPos.z + Math.cos(state.camYawOffset) * 3.2
+                );
+            } else if (state.cameraMode === 'cinematic') {
+                const frontDir = new THREE.Vector3(Math.sin(state.heading + state.camYawOffset), 0, Math.cos(state.heading + state.camYawOffset));
+                desiredCamPos.copy(focusTarget).addScaledVector(frontDir, 2.35).add(new THREE.Vector3(0, 0.35, 0));
+            } else if (state.cameraMode === 'orbit') {
+                const sideAngle = state.heading + Math.PI * 0.5 + state.camYawOffset;
+                desiredCamPos.set(
+                    focusTarget.x + Math.sin(sideAngle) * 4.4,
+                    focusTarget.y + 1.1 + state.camPitchOffset * 2,
+                    focusTarget.z + Math.cos(sideAngle) * 4.4
+                );
+            } else {
+                const backAngle = state.heading + Math.PI + state.camYawOffset;
+                const dist = state.travelMode === 'walk' ? 4.2 : 5.4;
+                desiredCamPos.set(
+                    focusTarget.x + Math.sin(backAngle) * dist,
+                    focusTarget.y + 0.8 + state.camPitchOffset * 3.6,
+                    focusTarget.z + Math.cos(backAngle) * dist
+                );
+            }
+
+            if (state.shakeIntensity > 0.005) {
+                desiredCamPos.x += (Math.random() - 0.5) * state.shakeIntensity;
+                desiredCamPos.y += (Math.random() - 0.5) * state.shakeIntensity;
+                state.shakeIntensity *= 0.85;
+            }
+
+            camera.position.lerp(desiredCamPos, Math.min(1, dt * 7.5));
+            camera.lookAt(focusTarget);
+
+            renderer.render(scene, camera);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
